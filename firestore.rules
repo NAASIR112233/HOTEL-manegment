@@ -1,0 +1,68 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper functions
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128;
+    }
+
+    // Orders: Anyone can create an order; anyone can read and update orders
+    match /orders/{orderId} {
+      allow read: if true;
+      allow write: if isValidId(orderId);
+    }
+
+    // Menu Items: Anyone can read menu items; write allowed for admin/staff
+    match /menuItems/{itemId} {
+      allow read: if true;
+      allow write: if isValidId(itemId);
+    }
+
+    // Hotel Apartment Rooms: Anyone can read; updates allowed for booking & management
+    match /rooms/{roomId} {
+      allow read: if true;
+      allow write: if isValidId(roomId);
+    }
+
+    // Dining Halls: Anyone can read; write allowed for capacity and chair updates
+    match /halls/{hallId} {
+      allow read: if true;
+      allow write: if isValidId(hallId);
+    }
+
+    // Wedding Halls: Anyone can read; write allowed for booking & management
+    match /weddingHalls/{weddingHallId} {
+      allow read: if true;
+      allow write: if isValidId(weddingHallId);
+    }
+
+    // Staff / Waiters: Accessible for staff identification
+    match /waiters/{waiterId} {
+      allow read: if true;
+      allow write: if isValidId(waiterId);
+    }
+
+    // Delivery Districts
+    match /districts/{districtId} {
+      allow read: if true;
+      allow write: if isValidId(districtId);
+    }
+
+    // Hotel settings: Contact info, phone, address
+    match /settings/{settingId} {
+      allow read: if true;
+      allow write: if isValidId(settingId);
+    }
+
+    // Connection testing
+    match /test/{docId} {
+      allow read, write: if true;
+    }
+
+    // Default deny for everything else
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Hotel Restaurant",
+  "description": "Hospitality web application for Hotel Restaurant, featuring Hotel Apartments, Themed Dining Halls with table ordering, Food & Drinks Menu, Express Delivery, and real-time Staff/Waiter portal.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

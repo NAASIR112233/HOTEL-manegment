@@ -1,0 +1,174 @@
+{
+  "entities": {
+    "Order": {
+      "title": "Order",
+      "description": "Customer order for dining, delivery, or apartment service",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique order identifier" },
+        "type": { "type": "string", "enum": ["dine-in", "delivery", "apartment", "takeaway", "wedding"], "description": "Type of order" },
+        "tableNumber": { "type": "number", "description": "Table or chair number" },
+        "hallNumber": { "type": "number", "description": "Hall number if applicable" },
+        "apartmentGuestId": { "type": "string", "description": "Apartment guest identifier" },
+        "roomNumber": { "type": "string", "description": "Hotel room number" },
+        "customerName": { "type": "string", "description": "Customer name" },
+        "customerPhone": { "type": "string", "description": "Customer phone number" },
+        "deliveryAddress": { "type": "string", "description": "Delivery address" },
+        "status": { "type": "string", "enum": ["pending", "preparing", "ready", "served", "delivered", "cancelled"], "description": "Order processing status" },
+        "total": { "type": "number", "description": "Order grand total amount" },
+        "subtotal": { "type": "number", "description": "Subtotal amount before tax/delivery" },
+        "tax": { "type": "number", "description": "Tax amount" },
+        "receiptNumber": { "type": "string", "description": "Official receipt number" },
+        "waiterName": { "type": "string", "description": "Assigned waiter name" },
+        "eventType": { "type": "string", "enum": ["wedding", "regular"], "description": "Wedding ceremony vs regular non-wedding event" },
+        "expectedGuests": { "type": "number", "description": "Expected number of guests for hall booking" },
+        "weddingPackage": { "type": "string", "enum": ["standard", "royal", "presidential"], "description": "Selected hall setup package" },
+        "bookingChannel": { "type": "string", "enum": ["web", "whatsapp"], "description": "Whether booking was submitted directly on web or initiated via WhatsApp" },
+        "checkInDate": { "type": "string", "description": "Apartment reservation check-in date" },
+        "nights": { "type": "number", "description": "Number of nights for apartment stay" },
+        "whatsappBusinessNumber": { "type": "string", "description": "Target WhatsApp Business number used for booking" },
+        "timestamp": { "type": "string", "description": "Timestamp string" }
+      },
+      "required": ["id", "type", "status", "total"]
+    },
+    "MenuItem": {
+      "title": "MenuItem",
+      "description": "Menu food and beverage item",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique item identifier" },
+        "name": { "type": "string", "description": "Dish or drink name" },
+        "category": { "type": "string", "description": "Item category" },
+        "price": { "type": "number", "description": "Price in USD" },
+        "description": { "type": "string", "description": "Item description" },
+        "image": { "type": "string", "description": "Item photo URL" },
+        "popular": { "type": "boolean", "description": "Popular item highlight" }
+      },
+      "required": ["id", "name", "category", "price"]
+    },
+    "Room": {
+      "title": "Room",
+      "description": "Hotel apartment room",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Room identifier" },
+        "roomNumber": { "type": "string", "description": "Room number" },
+        "name": { "type": "string", "description": "Room title" },
+        "type": { "type": "string", "description": "Room type category" },
+        "price": { "type": "number", "description": "Nightly price" },
+        "isOccupied": { "type": "boolean", "description": "Whether room is occupied" },
+        "guestName": { "type": "string", "description": "Current occupant name" },
+        "guestId": { "type": "string", "description": "Current guest ID" },
+        "image": { "type": "string", "description": "Room display image" },
+        "galleryImages": { "type": "array", "description": "Multi-angle photo gallery URLs for the apartment" }
+      },
+      "required": ["id", "roomNumber", "name", "price", "isOccupied"]
+    },
+    "Hall": {
+      "title": "Hall",
+      "description": "Dining restaurant hall",
+      "type": "object",
+      "properties": {
+        "id": { "type": "number", "description": "Hall numerical ID" },
+        "name": { "type": "string", "description": "Hall name" },
+        "capacity": { "type": "number", "description": "Capacity chairs" },
+        "chairsOccupied": { "type": "number", "description": "Number of chairs occupied" },
+        "image": { "type": "string", "description": "Hall image" },
+        "description": { "type": "string", "description": "Hall description" }
+      },
+      "required": ["id", "name", "capacity"]
+    },
+    "WeddingHall": {
+      "title": "WeddingHall",
+      "description": "Wedding and events venue hall",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Venue hall ID" },
+        "name": { "type": "string", "description": "Venue name" },
+        "capacity": { "type": "number", "description": "Seating capacity" },
+        "pricePerDay": { "type": "number", "description": "Rate per day" },
+        "isAvailable": { "type": "boolean", "description": "Availability state" },
+        "bookedEventType": { "type": "string", "enum": ["wedding", "regular"], "description": "Booked event category" },
+        "image": { "type": "string", "description": "Hall venue image" }
+      },
+      "required": ["id", "name", "capacity", "pricePerDay"]
+    },
+    "Waiter": {
+      "title": "Waiter",
+      "description": "Staff profile record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Staff identifier" },
+        "name": { "type": "string", "description": "Staff member name" },
+        "pin": { "type": "string", "description": "Staff PIN code" },
+        "role": { "type": "string", "description": "Assigned role" },
+        "shift": { "type": "string", "description": "Shift schedule" },
+        "photo": { "type": "string", "description": "Profile picture URL" },
+        "isSuperAdmin": { "type": "boolean", "description": "Super admin flag" }
+      },
+      "required": ["id", "name", "pin"]
+    },
+    "ContactInfo": {
+      "title": "ContactInfo",
+      "description": "Hotel and restaurant contact details",
+      "type": "object",
+      "properties": {
+        "hotelName": { "type": "string", "description": "Establishment name" },
+        "phone": { "type": "string", "description": "Phone number" },
+        "email": { "type": "string", "description": "Email address" },
+        "address": { "type": "string", "description": "Physical address" },
+        "city": { "type": "string", "description": "City name" },
+        "whatsappNumber": { "type": "string", "description": "Configurable hotel WhatsApp Business number" }
+      },
+      "required": ["hotelName", "phone"]
+    },
+    "District": {
+      "title": "District",
+      "description": "Delivery district coverage area",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "District ID" },
+        "name": { "type": "string", "description": "District name" },
+        "subDistricts": { "type": "string", "description": "Sub-district neighborhoods" },
+        "fee": { "type": "number", "description": "Delivery fee" },
+        "estimatedMinutes": { "type": "string", "description": "Estimated time" },
+        "isActive": { "type": "boolean", "description": "Active delivery status" }
+      },
+      "required": ["id", "name", "fee", "isActive"]
+    }
+  },
+  "firestore": {
+    "/orders/{orderId}": {
+      "schema": "Order",
+      "description": "Public and staff accessible customer orders"
+    },
+    "/menuItems/{itemId}": {
+      "schema": "MenuItem",
+      "description": "Menu food and drinks catalog"
+    },
+    "/rooms/{roomId}": {
+      "schema": "Room",
+      "description": "Hotel rooms and apartments"
+    },
+    "/halls/{hallId}": {
+      "schema": "Hall",
+      "description": "Dining halls"
+    },
+    "/weddingHalls/{weddingHallId}": {
+      "schema": "WeddingHall",
+      "description": "Wedding and conference halls"
+    },
+    "/waiters/{waiterId}": {
+      "schema": "Waiter",
+      "description": "Staff profiles"
+    },
+    "/districts/{districtId}": {
+      "schema": "District",
+      "description": "Delivery district coverage zones"
+    },
+    "/settings/contactInfo": {
+      "schema": "ContactInfo",
+      "description": "Hotel contact information"
+    }
+  }
+}
