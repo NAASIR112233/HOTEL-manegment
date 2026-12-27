@@ -1,5 +1,6 @@
 import React from 'react';
 import { TabType, MenuItem, Room } from '../types';
+import { useOfflineHeroImage } from '../utils/offlineHeroImage';
 import { 
   Building2, 
   Utensils, 
@@ -23,9 +24,6 @@ interface HomeTabProps {
   onOpenBooking: (room: Room) => void;
 }
 
-const HERO_BACKGROUND_IMAGE =
-  '/assets/aistudio/kgvFw5OROx4gIi58HyAfsAg6xNbxVxZ9gyBxorS78W7pTGbPaIYK_hZqzU-HblqCnn3VQ8w3qgKX0km5ZS85PCblfVu1kbSBWwMy5E1MrjmEE_vNE8zPsDSxGngDAixAySu7i2qzupgfu3w2BIUNWohILX6919bWhJBe-jhGMdw_a27effa6.jpg';
-
 export const HomeTab: React.FC<HomeTabProps> = ({
   setActiveTab,
   featuredDishes,
@@ -33,18 +31,25 @@ export const HomeTab: React.FC<HomeTabProps> = ({
   onAddToCart,
   onOpenBooking
 }) => {
+  const { heroSrc, handleImageError } = useOfflineHeroImage();
+
   return (
     <div className="w-full animate-in fade-in duration-500 pb-16">
-      {/* Full-Bleed Edge-to-Edge Hero Background Image (Gees ka Gees) */}
+      {/* Full-Bleed Edge-to-Edge Hero Background Image (Online & Offline Guaranteed) */}
       <div
         id="hero-banner"
-        className="w-full h-[78vh] sm:h-[88vh] min-h-[520px] max-h-[920px] relative flex flex-col justify-end items-center text-center px-4 sm:px-6 lg:px-8 pt-16 pb-7 sm:pb-10 overflow-hidden bg-stone-950"
+        className="w-full h-[78vh] sm:h-[88vh] min-h-[520px] max-h-[920px] relative flex flex-col justify-end items-center text-center px-4 sm:px-6 lg:px-8 pt-16 pb-7 sm:pb-10 overflow-hidden bg-stone-950 bg-cover bg-center"
+        style={{
+          backgroundImage: `url("${heroSrc}")`
+        }}
       >
         <img
-          src={HERO_BACKGROUND_IMAGE}
+          src={heroSrc}
           alt="Hotel Restaurant Luxury Dining & Open Kitchen"
           loading="eager"
           decoding="sync"
+          onError={handleImageError}
+          draggable={false}
           className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none select-none"
           style={{ filter: 'brightness(1.04) contrast(1.03) saturate(1.04)' }}
         />

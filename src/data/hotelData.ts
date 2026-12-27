@@ -299,7 +299,9 @@ export const WAITERS_LIST: WaiterProfile[] = [
     phone: '+252 61 777 5678',
     completedOrdersCount: 98,
     rating: 4.98,
-    isSuperAdmin: false
+    isSuperAdmin: false,
+    loginId: 'STF-02',
+    loginUsername: 'nimco'
   },
   {
     id: 'W-03',
@@ -310,7 +312,9 @@ export const WAITERS_LIST: WaiterProfile[] = [
     phone: '+252 61 999 4321',
     completedOrdersCount: 215,
     rating: 4.90,
-    isSuperAdmin: false
+    isSuperAdmin: false,
+    loginId: 'STF-03',
+    loginUsername: 'mustafa'
   }
 ];
 

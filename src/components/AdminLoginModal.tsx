@@ -8,31 +8,33 @@ import {
   User, 
   Lock, 
   Eye, 
-  EyeOff, 
-  CheckCircle, 
-  ShieldAlert 
+  EyeOff 
 } from 'lucide-react';
+import { WaiterProfile } from '../types';
 import { sounds } from '../utils/audio';
 import { 
   verifySuperAdminCredentials, 
-  verifyStaffPin 
+  verifyStaffLogin 
 } from '../utils/adminAuth';
 
 interface AdminLoginModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onLoginSuccess: (isSuperAdmin: boolean) => void;
+  waiters: WaiterProfile[];
+  onLoginSuccess: (isSuperAdmin: boolean, matchedWaiter?: WaiterProfile) => void;
 }
 
 export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
   isOpen,
   onClose,
+  waiters,
   onLoginSuccess,
 }) => {
   const [selectedRole, setSelectedRole] = useState<'staff' | 'superadmin'>('staff');
   
-  // Staff credentials state
-  const [staffPin, setStaffPin] = useState('');
+  // Staff personal ID + Username credentials state
+  const [staffLoginId, setStaffLoginId] = useState('');
+  const [staffUsername, setStaffUsername] = useState('');
   
   // Super Admin credentials state
   const [adminId, setAdminId] = useState('');
@@ -51,25 +53,33 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
 
     setTimeout(() => {
       if (selectedRole === 'staff') {
-        if (verifyStaffPin(staffPin)) {
+        const matchedStaff = verifyStaffLogin(staffLoginId, staffUsername, waiters);
+        if (matchedStaff) {
           sounds.playAddChime();
           setIsLoading(false);
-          setStaffPin('');
-          onLoginSuccess(false);
+          setStaffLoginId('');
+          setStaffUsername('');
+          onLoginSuccess(false, matchedStaff);
           onClose();
         } else {
           setIsLoading(false);
-          setError('PIN-ka Shaqaalaha waa qalad! Fadlan hubi PIN-kaaga.');
+          setError(
+            'ID-ga ama Username-ka Shaqaalaha waa qalad! Haddii aad ilowday, fadlan la xiriir Super Admin-ka.'
+          );
         }
       } else {
         if (verifySuperAdminCredentials(adminId, adminPassword)) {
           sounds.playAddChime();
           setIsLoading(false);
+          setAdminId('');
+          setAdminPassword('');
           onLoginSuccess(true);
           onClose();
         } else {
           setIsLoading(false);
-          setError('ID-ga ama Password-ka Super Admin-ka (Ahmed Nuur Cali) waa qalad! Fadlan hubi ID-ga iyo Password-kaaga.');
+          setError(
+            'ID-ga ama Password-ka Super Admin-ka (Ahmed Nuur Cali) waa qalad! Fadlan hubi ID-ga iyo Password-kaaga.'
+          );
         }
       }
     }, 250);
@@ -78,7 +88,8 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
   const handleSelectRole = (role: 'staff' | 'superadmin') => {
     setSelectedRole(role);
     setError('');
-    setStaffPin('');
+    setStaffLoginId('');
+    setStaffUsername('');
     setAdminId('');
     setAdminPassword('');
   };
@@ -136,7 +147,7 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
               <span>Shaqaalaha (Waiter)</span>
             </div>
             <span className={`text-[10px] ${selectedRole === 'staff' ? 'text-stone-900 font-semibold' : 'text-stone-500'}`}>
-              Dalab Aqbalid Kaliya
+              ID &amp; Username
             </span>
           </button>
 
@@ -154,7 +165,7 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
               <span>Ahmed Nuur Cali 👑</span>
             </div>
             <span className={`text-[10px] ${selectedRole === 'superadmin' ? 'text-stone-900 font-semibold' : 'text-stone-500'}`}>
-              Super Admin (ID & Pass)
+              Super Admin (ID &amp; Pass)
             </span>
           </button>
         </div>
@@ -173,11 +184,11 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
           <span>
             {selectedRole === 'staff' ? (
               <>
-                <strong>Shaqaalaha:</strong> Wax awood tafatir ah ma laha. Kaliya shaqadooda waa inay arkaan dalabka una <strong>aqbalaan (Accept Order)</strong>.
+                <strong>Shaqaalaha:</strong> Ku gal <strong>ID</strong> iyo <strong>Username</strong> uu kuu sameeyay Maamulaha Sare. Shaqadaadu waa aragti iyo aqbalidda dalabaadka kaliya.
               </>
             ) : (
               <>
-                <strong>Super Admin (Ahmed Nuur Cali 👑):</strong> Wuxuu leeyahay <strong>ID & Password</strong> u gaar ah. Kaliya isaga ayaa wax ka beddeli kara cuntada, qiimaha, qolalka, hoolalka aroosyada, iyo shaqaalaha.
+                <strong>Super Admin (Ahmed Nuur Cali 👑):</strong> Wuxuu leeyahay <strong>ID &amp; Password</strong> u gaar ah. Kaliya isaga ayaa wax ka beddeli kara cuntada, qiimaha, qolalka, hoolalka, iyo ID/Username-ka shaqaalaha.
               </>
             )}
           </span>
@@ -186,28 +197,60 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
         {/* Form */}
         <form onSubmit={handleSubmit} className="space-y-4">
           {selectedRole === 'staff' ? (
-            /* Staff PIN Login */
-            <div>
-              <label className="block text-xs font-bold uppercase text-stone-300 mb-1.5 flex items-center justify-between">
-                <span>Geli PIN-ka Shaqaalaha:</span>
-                <span className="text-[10px] text-stone-500 font-mono">
-                  Furaha Sirta ah
-                </span>
-              </label>
-              <div className="relative">
-                <input
-                  type="password"
-                  value={staffPin}
-                  onChange={(e) => {
-                    setStaffPin(e.target.value);
-                    if (error) setError('');
-                  }}
-                  placeholder="Geli PIN-kaaga sirta ah"
-                  autoFocus
-                  className="w-full bg-stone-950/90 border border-stone-700 focus:border-emerald-400 rounded-xl px-4 py-3 pl-11 text-stone-100 text-sm focus:outline-none focus:ring-1 focus:ring-emerald-400 font-mono tracking-wider transition-all placeholder:text-stone-600"
-                />
-                <KeyRound className="w-5 h-5 text-emerald-400 absolute left-3.5 top-3.5" />
+            /* Staff Personal ID & Username Login */
+            <div className="space-y-3.5">
+              <div>
+                <label className="block text-xs font-bold uppercase text-stone-300 mb-1.5 flex items-center justify-between">
+                  <span>ID-ga Shaqaalaha (Staff ID):</span>
+                  <span className="text-[10px] text-stone-500 font-mono">
+                    Aqoonsi Gaar ah
+                  </span>
+                </label>
+                <div className="relative">
+                  <input
+                    type="text"
+                    maxLength={40}
+                    value={staffLoginId}
+                    onChange={(e) => {
+                      setStaffLoginId(e.target.value);
+                      if (error) setError('');
+                    }}
+                    placeholder="Geli ID-gaaga shaqaalenimo"
+                    autoFocus
+                    autoComplete="off"
+                    className="w-full bg-stone-950/90 border border-stone-700 focus:border-emerald-400 rounded-xl px-4 py-3 pl-11 text-stone-100 text-sm focus:outline-none focus:ring-1 focus:ring-emerald-400 font-mono uppercase tracking-wider transition-all placeholder:text-stone-600 placeholder:normal-case"
+                  />
+                  <KeyRound className="w-5 h-5 text-emerald-400 absolute left-3.5 top-3.5" />
+                </div>
               </div>
+
+              <div>
+                <label className="block text-xs font-bold uppercase text-stone-300 mb-1.5 flex items-center justify-between">
+                  <span>Username-ka Shaqaalaha:</span>
+                  <span className="text-[10px] text-stone-500 font-mono">
+                    Magaca Gelitaanka
+                  </span>
+                </label>
+                <div className="relative">
+                  <input
+                    type="text"
+                    maxLength={40}
+                    value={staffUsername}
+                    onChange={(e) => {
+                      setStaffUsername(e.target.value);
+                      if (error) setError('');
+                    }}
+                    placeholder="Geli Username-kaaga"
+                    autoComplete="off"
+                    className="w-full bg-stone-950/90 border border-stone-700 focus:border-emerald-400 rounded-xl px-4 py-3 pl-11 text-stone-100 text-sm focus:outline-none focus:ring-1 focus:ring-emerald-400 font-mono lowercase tracking-wide transition-all placeholder:text-stone-600 placeholder:normal-case"
+                  />
+                  <User className="w-5 h-5 text-emerald-400 absolute left-3.5 top-3.5" />
+                </div>
+              </div>
+
+              <p className="text-[11px] text-stone-400 leading-relaxed">
+                Haddii aad ilowdo ID-gaaga ama Username-kaaga, fadlan la xiriir <strong className="text-amber-300">Super Admin-ka</strong> si uu kuugu soo beddelo.
+              </p>
             </div>
           ) : (
             /* Super Admin ID & Password Login */
@@ -277,7 +320,12 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
           {/* Submit Button */}
           <button
             type="submit"
-            disabled={isLoading || (selectedRole === 'staff' ? !staffPin.trim() : (!adminId.trim() || !adminPassword.trim()))}
+            disabled={
+              isLoading ||
+              (selectedRole === 'staff'
+                ? !staffLoginId.trim() || !staffUsername.trim()
+                : !adminId.trim() || !adminPassword.trim())
+            }
             className={`w-full py-3.5 text-stone-950 font-black rounded-xl text-sm shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
               selectedRole === 'staff'
                 ? 'bg-emerald-500 hover:bg-emerald-400 shadow-emerald-500/25'

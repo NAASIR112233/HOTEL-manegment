@@ -39,7 +39,8 @@ import {
   QrCode
 } from 'lucide-react';
 import { sounds } from '../utils/audio';
-import { getSuperAdminCredentials, saveSuperAdminCredentials } from '../utils/adminAuth';
+import { getSuperAdminCredentials, saveSuperAdminCredentials, getEffectiveStaffCredentials } from '../utils/adminAuth';
+import { StaffCredentialsManager } from './StaffCredentialsManager';
 import { INITIAL_CONTACT_INFO } from '../data/hotelData';
 import { ProfilePhotoModal } from './ProfilePhotoModal';
 import { EditWaiterModal } from './EditWaiterModal';
@@ -99,6 +100,7 @@ interface SuperAdminControlsProps {
   onEditWaiter?: (waiterId: string, updatedData: { name: string; role: string; avatar: string; activeShift: string; phone: string }) => void;
   onDeleteWaiter?: (waiterId: string) => void;
   onUpdateWaiterAvatar: (waiterId: string, newAvatarUrl: string) => void;
+  onUpdateStaffCredentials?: (waiterId: string, loginId: string, loginUsername: string, updatedName?: string, updatedRole?: string) => void;
   districts?: DeliveryDistrict[];
   onAddNewDistrict?: (districtData: Omit<DeliveryDistrict, 'id'>) => void;
   onUpdateDistrict?: (districtId: string, updatedData: Partial<DeliveryDistrict>) => void;
@@ -135,6 +137,7 @@ export const SuperAdminControls: React.FC<SuperAdminControlsProps> = ({
   onEditWaiter,
   onDeleteWaiter,
   onUpdateWaiterAvatar,
+  onUpdateStaffCredentials,
   districts = [],
   onAddNewDistrict,
   onUpdateDistrict,
@@ -144,7 +147,7 @@ export const SuperAdminControls: React.FC<SuperAdminControlsProps> = ({
   onUpdateContactInfo,
   showToast
 }) => {
-  const [activeSection, setActiveSection] = useState<'menu' | 'halls' | 'wedding' | 'apartments' | 'waiters' | 'districts' | 'contact' | 'security'>('menu');
+  const [activeSection, setActiveSection] = useState<'menu' | 'halls' | 'wedding' | 'apartments' | 'waiters' | 'districts' | 'contact' | 'security' | 'staff_ids'>('menu');
   
   // Super Admin Credentials state
   const [adminSecurityId, setAdminSecurityId] = useState(() => getSuperAdminCredentials().id);
@@ -789,6 +792,19 @@ export const SuperAdminControls: React.FC<SuperAdminControlsProps> = ({
           >
             <KeyRound className="w-4 h-4" />
             <span>Furaha & ID (Super Admin) 👑</span>
+          </button>
+
+          <button
+            id="superadmin-staff-ids-btn"
+            onClick={() => setActiveSection('staff_ids')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+              activeSection === 'staff_ids'
+                ? 'bg-gradient-to-r from-emerald-500 to-teal-400 text-stone-950 font-black shadow-lg shadow-emerald-500/25'
+                : 'bg-stone-900/90 text-emerald-300 hover:text-emerald-200 border border-emerald-500/30 hover:border-emerald-400'
+            }`}
+          >
+            <Users className="w-4 h-4" />
+            <span>ID &amp; Username Shaqaalaha ({waiters.filter((w) => !w.isSuperAdmin).length})</span>
           </button>
         </div>
       </div>
@@ -1849,6 +1865,28 @@ export const SuperAdminControls: React.FC<SuperAdminControlsProps> = ({
                         <span>Dalabaadka:</span>
                         <span className="text-stone-200 font-bold">{waiter.completedOrdersCount}+</span>
                       </div>
+                      {!isSuper && (() => {
+                        const creds = getEffectiveStaffCredentials(waiter);
+                        return (
+                          <div className="pt-2 mt-1 border-t border-stone-800/80 flex items-center justify-between gap-2">
+                            <div className="min-w-0 truncate text-[11px] font-mono text-stone-300">
+                              <span className="text-amber-300 font-bold">{creds.loginId}</span>
+                              <span className="text-stone-600 mx-1">•</span>
+                              <span className="text-emerald-300">{creds.loginUsername}</span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setActiveSection('staff_ids');
+                              }}
+                              className="text-[10px] font-bold text-amber-400 hover:text-amber-300 underline shrink-0 cursor-pointer"
+                            >
+                              Beddel ID
+                            </button>
+                          </div>
+                        );
+                      })()}
                     </div>
                   </div>
 
@@ -2501,13 +2539,32 @@ export const SuperAdminControls: React.FC<SuperAdminControlsProps> = ({
                   </li>
                 </ul>
 
-                <div className="p-3.5 rounded-2xl bg-stone-900/90 border border-stone-800 text-[11px] text-stone-400 leading-relaxed">
-                  🔒 <strong>Amniga Shaqaalaha:</strong> Shaqaalaha caadiga ah ma ogaan karaan ID-gan iyo Password-kan. Waxay ku galaan kaliya PIN-ka <strong>1234</strong>, mana arki karaan qaybtaan.
+                <div className="p-3.5 rounded-2xl bg-stone-900/90 border border-stone-800 text-[11px] text-stone-400 leading-relaxed space-y-2.5">
+                  <p>
+                    🔒 <strong>Amniga Shaqaalaha:</strong> Shaqaalaha caadiga ah ma ogaan karaan ID-gan iyo Password-ka Super Admin-ka. Qof kastaa wuxuu leeyahay <strong>Staff ID &amp; Username</strong> u gaar ah oo adigu kaliya aad beddeli karto marka uu ilaawo.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setActiveSection('staff_ids')}
+                    className="w-full py-2 px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all"
+                  >
+                    <Users className="w-3.5 h-3.5" />
+                    <span>Maamul ID &amp; Username Shaqaalaha &rarr;</span>
+                  </button>
                 </div>
               </div>
             </div>
           </div>
         </div>
+      )}
+
+      {/* SECTION 9: ID & USERNAME SHAQAALAHA (SUPER ADMIN ONLY) */}
+      {activeSection === 'staff_ids' && onUpdateStaffCredentials && (
+        <StaffCredentialsManager
+          waiters={waiters}
+          onUpdateStaffCredentials={onUpdateStaffCredentials}
+          showToast={showToast}
+        />
       )}
 
       {/* MODAL: KU DAR CUNTO CUSUB */}

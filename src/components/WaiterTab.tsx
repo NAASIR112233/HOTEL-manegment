@@ -101,6 +101,7 @@ interface WaiterTabProps {
   onEditWaiter?: (waiterId: string, updatedData: { name: string; role: string; avatar: string; activeShift: string; phone: string }) => void;
   onDeleteWaiter?: (waiterId: string) => void;
   onUpdateWaiterAvatar: (waiterId: string, newAvatarUrl: string) => void;
+  onUpdateStaffCredentials?: (waiterId: string, loginId: string, loginUsername: string, updatedName?: string, updatedRole?: string) => void;
   districts?: DeliveryDistrict[];
   onAddNewDistrict?: (districtData: Omit<DeliveryDistrict, 'id'>) => void;
   onUpdateDistrict?: (districtId: string, updatedData: Partial<DeliveryDistrict>) => void;
@@ -148,6 +149,7 @@ export const WaiterTab: React.FC<WaiterTabProps> = ({
   onEditWaiter,
   onDeleteWaiter,
   onUpdateWaiterAvatar,
+  onUpdateStaffCredentials,
   districts = [],
   onAddNewDistrict,
   onUpdateDistrict,
@@ -395,6 +397,7 @@ export const WaiterTab: React.FC<WaiterTabProps> = ({
             onEditWaiter={onEditWaiter}
             onDeleteWaiter={onDeleteWaiter}
             onUpdateWaiterAvatar={onUpdateWaiterAvatar}
+            onUpdateStaffCredentials={onUpdateStaffCredentials}
             districts={districts}
             onAddNewDistrict={onAddNewDistrict}
             onUpdateDistrict={onUpdateDistrict}

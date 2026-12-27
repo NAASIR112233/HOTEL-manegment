@@ -107,6 +107,9 @@ export interface WaiterProfile {
   completedOrdersCount: number;
   rating: number;
   isSuperAdmin?: boolean;
+  loginId?: string;
+  loginUsername?: string;
+  credentialsUpdatedAt?: string;
 }
 
 export interface WeddingHall {

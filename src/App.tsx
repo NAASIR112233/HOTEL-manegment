@@ -44,6 +44,13 @@ import { EditHallModal } from './components/EditHallModal';
 import { EditWeddingHallModal } from './components/EditWeddingHallModal';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { BellRing, X } from 'lucide-react';
+import {
+  generateNextStaffLoginId,
+  generateStaffUsername,
+  normalizeStaffId,
+  normalizeStaffUsername,
+  getEffectiveStaffCredentials,
+} from './utils/adminAuth';
 import { 
   subscribeToOrders, 
   syncOrderToFirebase, 
@@ -254,7 +261,7 @@ export default function App() {
     }, 4500);
   };
 
-  const handleAdminLoginSuccess = (isSuperAdmin: boolean) => {
+  const handleAdminLoginSuccess = (isSuperAdmin: boolean, matchedWaiter?: WaiterProfile) => {
     setIsAdmin(true);
     setIsSuperAdminAuth(isSuperAdmin);
     localStorage.setItem('hotel_restaurant_admin_auth', 'true');
@@ -270,13 +277,13 @@ export default function App() {
       );
     } else {
       localStorage.removeItem('hotel_restaurant_superadmin_auth');
-      const staffWaiter = waiters.find((w) => !w.isSuperAdmin);
+      const staffWaiter = matchedWaiter || waiters.find((w) => !w.isSuperAdmin);
       if (staffWaiter) {
         setActiveWaiter(staffWaiter);
       }
       showToast(
-        "Ku Soo Dhowow Shaqaale!",
-        "Waxaad ku soo gashay PIN-ka Shaqaalaha (Dalab aqbalid kaliya - wax tafatir ah ma laha)."
+        `Ku Soo Dhowow ${staffWaiter ? staffWaiter.name : 'Shaqaale'}!`,
+        "Waxaad ku soo gashay ID-gaaga iyo Username-kaaga (Dalab aqbalid kaliya - wax tafatir ah ma laha)."
       );
     }
     setActiveTab('waiter');
@@ -1026,7 +1033,7 @@ export default function App() {
     );
   };
 
-  // 8. Super Admin: Add New Waiter
+  // 8. Super Admin: Add New Waiter (auto-assigns unique Staff ID & Username)
   const handleAddNewWaiter = (waiterData: {
     name: string;
     role: string;
@@ -1034,6 +1041,8 @@ export default function App() {
     activeShift: string;
     phone: string;
   }) => {
+    const generatedLoginId = generateNextStaffLoginId(waiters);
+    const generatedUsername = generateStaffUsername(waiterData.name, waiters);
     const newWaiter: WaiterProfile = {
       id: `waiter-${Date.now()}`,
       name: waiterData.name,
@@ -1043,14 +1052,113 @@ export default function App() {
       phone: waiterData.phone,
       rating: 5.0,
       completedOrdersCount: 0,
-      isSuperAdmin: false
+      isSuperAdmin: false,
+      loginId: generatedLoginId,
+      loginUsername: generatedUsername,
+      credentialsUpdatedAt: new Date().toISOString()
     };
     setWaiters((prev) => [...prev, newWaiter]);
     syncWaiterToFirebase(newWaiter);
     sounds.playOrderBell();
     showToast(
       "Waiter Cusub Waa La Diiwaangeliyay!",
-      `${newWaiter.name} (${newWaiter.role}) si guul leh ayaa loogu daray shaqaalaha hotelka.`
+      `${newWaiter.name} — ID: ${generatedLoginId} | Username: ${generatedUsername}`
+    );
+  };
+
+  // 8b. Super Admin Only: Update/Reset a Staff Member's Name, Role, Login ID & Username
+  const handleUpdateStaffCredentials = (
+    waiterId: string,
+    rawLoginId: string,
+    rawUsername: string,
+    rawName?: string,
+    rawRole?: string
+  ) => {
+    if (!isSuperAdminUser) {
+      showToast(
+        "Awoodda Waa Xaddidantahay 🔒",
+        "Kaliya Super Admin-ka ayaa beddeli kara magaca, ID-ga, iyo Username-ka shaqaalaha."
+      );
+      return;
+    }
+
+    const cleanId = normalizeStaffId(rawLoginId);
+    const cleanUsername = normalizeStaffUsername(rawUsername);
+    const cleanName = typeof rawName === 'string' ? rawName.trim().slice(0, 80) : undefined;
+    const cleanRole = typeof rawRole === 'string' ? rawRole.trim().slice(0, 80) : undefined;
+
+    if (cleanName !== undefined && cleanName.length < 2) {
+      showToast(
+        "Magaca Waa Gaaban Yahay",
+        "Fadlan geli magaca buuxa ee shaqaalaha (ugu yaraan 2 xaraf)."
+      );
+      return;
+    }
+
+    if (cleanId.length < 3 || cleanUsername.length < 3) {
+      showToast(
+        "Xog Aan Sax Ahayn",
+        "Staff ID iyo Username mid walba waa inuu ahaadaa ugu yaraan 3 xaraf/nambar."
+      );
+      return;
+    }
+
+    const duplicate = waiters.find(
+      (w, idx) =>
+        !w.isSuperAdmin &&
+        w.id !== waiterId &&
+        (() => {
+          const c = getEffectiveStaffCredentials(w, idx + 2);
+          return c.loginId.toUpperCase() === cleanId || c.loginUsername.toLowerCase() === cleanUsername;
+        })()
+    );
+    if (duplicate) {
+      showToast(
+        "ID ama Username Horey Ayuu U Jiraa",
+        `Fadlan dooro ID ama Username ka duwan kan uu isticmaalo ${duplicate.name}.`
+      );
+      return;
+    }
+
+    const updatedAt = new Date().toISOString();
+    let finalName = '';
+
+    setWaiters((prev) =>
+      prev.map((w) => {
+        if (w.id === waiterId && !w.isSuperAdmin) {
+          finalName = cleanName || w.name;
+          const updated: WaiterProfile = {
+            ...w,
+            name: finalName,
+            role: cleanRole || w.role,
+            loginId: cleanId,
+            loginUsername: cleanUsername,
+            credentialsUpdatedAt: updatedAt
+          };
+          syncWaiterToFirebase(updated);
+          return updated;
+        }
+        return w;
+      })
+    );
+
+    setActiveWaiter((prev) =>
+      prev.id === waiterId && !prev.isSuperAdmin
+        ? {
+            ...prev,
+            name: cleanName || prev.name,
+            role: cleanRole || prev.role,
+            loginId: cleanId,
+            loginUsername: cleanUsername,
+            credentialsUpdatedAt: updatedAt
+          }
+        : prev
+    );
+
+    sounds.playAddChime();
+    showToast(
+      "Xogta Shaqaalaha Waa La Cusboonaysiiyay! 🔑",
+      `${finalName || 'Shaqaalaha'} -> ID: ${cleanId} | Username: ${cleanUsername}`
     );
   };
 
@@ -1347,6 +1455,7 @@ export default function App() {
                   onEditWaiter={handleEditWaiter}
                   onDeleteWaiter={handleDeleteWaiter}
                   onUpdateWaiterAvatar={handleUpdateWaiterAvatar}
+                  onUpdateStaffCredentials={handleUpdateStaffCredentials}
                   districts={districts}
                   onAddNewDistrict={handleAddNewDistrict}
                   onUpdateDistrict={handleUpdateDistrict}
@@ -1409,6 +1518,7 @@ export default function App() {
       <AdminLoginModal
         isOpen={isAdminLoginOpen}
         onClose={() => setIsAdminLoginOpen(false)}
+        waiters={waiters}
         onLoginSuccess={handleAdminLoginSuccess}
       />
 
