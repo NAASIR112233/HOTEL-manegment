@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { WeddingHall, Order } from '../types';
 import { sounds } from '../utils/audio';
+import { getHotelWhatsAppNumber, HOTEL_WHATSAPP_BUSINESS_NUMBER } from '../data/hotelData';
 import { 
   X, 
   Sparkles, 
@@ -18,6 +19,8 @@ interface WeddingModalProps {
   isOpen: boolean;
   onClose: () => void;
   onConfirmBooking: (bookingOrder: Order, bookedHall: WeddingHall) => void;
+  onWhatsAppBooking?: (whatsappOrder: Order) => void;
+  whatsappBusinessNumber?: string;
   initialEventType?: 'wedding' | 'regular';
 }
 
@@ -26,6 +29,8 @@ export const WeddingModal: React.FC<WeddingModalProps> = ({
   isOpen,
   onClose,
   onConfirmBooking,
+  onWhatsAppBooking,
+  whatsappBusinessNumber,
   initialEventType = 'wedding'
 }) => {
   const [eventType, setEventType] = useState<'wedding' | 'regular'>(initialEventType);
@@ -37,10 +42,14 @@ export const WeddingModal: React.FC<WeddingModalProps> = ({
   );
   const [selectedPackage, setSelectedPackage] = useState<'standard' | 'royal' | 'presidential'>('royal');
   const [notes, setNotes] = useState('');
+  const [whatsappError, setWhatsappError] = useState<string | null>(null);
+  const whatsappOrderIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (isOpen) {
       setEventType(initialEventType);
+      setWhatsappError(null);
+      whatsappOrderIdRef.current = null;
       if (weddingHall) {
         setExpectedGuests(weddingHall.capacityGuests.toString());
       }
@@ -50,10 +59,112 @@ export const WeddingModal: React.FC<WeddingModalProps> = ({
   if (!isOpen || !weddingHall) return null;
 
   const isRegularEvent = eventType === 'regular';
+  const eventLabel = isRegularEvent ? 'Xaflad Caadi ah' : 'Aroos';
+  const packageLabel =
+    selectedPackage === 'presidential'
+      ? 'Presidential'
+      : selectedPackage === 'royal'
+        ? isRegularEvent
+          ? 'Celebration VIP'
+          : 'Royal VIP'
+        : 'Standard';
 
   // Package addons
   const packagePriceDelta = selectedPackage === 'presidential' ? 500 : selectedPackage === 'royal' ? 250 : 0;
   const totalPrice = weddingHall.pricePerEvent + packagePriceDelta;
+
+  const displayBusinessNumber = whatsappBusinessNumber?.trim() || HOTEL_WHATSAPP_BUSINESS_NUMBER;
+
+  const buildWhatsAppMessage = () => {
+    const requestsText = notes.trim() || 'Ma jiraan';
+    return [
+      isRegularEvent
+        ? '*Codsi Boos-Qabsi Hoolka Xafladaha*'
+        : '*Codsi Boos-Qabsi Hoolka Arooska*',
+      '',
+      `*Nooca Munaasabadda:* ${eventLabel}`,
+      `*Hoolka:* ${weddingHall.name} (Hoolka #${weddingHall.number})`,
+      `*Magaca:* ${customerName.trim()}`,
+      `*Telefoonka:* ${phone.trim()}`,
+      `*Taariikhda:* ${weddingDate || 'Lama cayimin'}`,
+      `*Tirada Martida:* ${expectedGuests || weddingHall.capacityGuests} qof`,
+      `*Xidhmada (Package):* ${packageLabel}`,
+      `*Wadarta Qiimaha:* $${totalPrice.toFixed(2)}`,
+      `*Faahfaahin / Codsiyo:* ${requestsText}`,
+    ].join('\n');
+  };
+
+  const whatsappNumber = getHotelWhatsAppNumber(displayBusinessNumber);
+  const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(buildWhatsAppMessage())}`;
+
+  const handleWhatsAppClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!customerName.trim() || !phone.trim() || !weddingDate) {
+      e.preventDefault();
+      setWhatsappError(
+        'Fadlan geli magaca, lambarka telefoonka, iyo taariikhda munaasabadda ka hor intaadan ku dirin WhatsApp.'
+      );
+      return;
+    }
+    setWhatsappError(null);
+
+    if (onWhatsAppBooking) {
+      const waId =
+        whatsappOrderIdRef.current ||
+        `WA-${isRegularEvent ? 'EVT' : 'WED'}-${weddingHall.number}-${Math.floor(100 + Math.random() * 900)}`;
+      whatsappOrderIdRef.current = waId;
+      const weddingTax = Number((totalPrice * 0.05).toFixed(2));
+
+      const waOrder: Order = {
+        id: waId,
+        receiptNumber: `RCP-${Math.floor(100 + Math.random() * 900)}`,
+        type: 'wedding',
+        bookingChannel: 'whatsapp',
+        whatsappBusinessNumber: displayBusinessNumber,
+        details: isRegularEvent
+          ? `WhatsApp Xaflad: ${weddingHall.name} (Hoolka #${weddingHall.number}) - ${weddingDate}`
+          : `WhatsApp Aroos: ${weddingHall.name} (Hoolka #${weddingHall.number}) - ${weddingDate}`,
+        customerName: customerName.trim(),
+        phone: phone.trim(),
+        weddingDate,
+        weddingHallNumber: weddingHall.number,
+        eventType,
+        expectedGuests: Number(expectedGuests) || weddingHall.capacityGuests,
+        weddingPackage: selectedPackage,
+        itemsSummary: `WhatsApp ${eventLabel}: ${weddingHall.name} (${packageLabel}, ${expectedGuests} Marti)`,
+        items: [
+          {
+            name: isRegularEvent
+              ? `Kirada Hoolka Xafladaha (WhatsApp) - ${weddingHall.name} (${weddingDate})`
+              : `Kirada Hoolka Arooska (WhatsApp) - ${weddingHall.name} (${weddingDate})`,
+            qty: 1,
+            price: weddingHall.pricePerEvent
+          },
+          ...(packagePriceDelta > 0
+            ? [
+                {
+                  name: isRegularEvent
+                    ? `VIP ${selectedPackage.toUpperCase()} Event Setup Package`
+                    : `VIP ${selectedPackage.toUpperCase()} Wedding Setup Package`,
+                  qty: 1,
+                  price: packagePriceDelta
+                }
+              ]
+            : [])
+        ],
+        subtotal: totalPrice,
+        tax: weddingTax,
+        deliveryFee: 0,
+        total: totalPrice,
+        status: 'New',
+        createdAt: 'Hadda (Just now)',
+        timestamp: Date.now(),
+        notes: notes.trim()
+          ? `WhatsApp (${displayBusinessNumber}) • Nooca: ${eventLabel}. Martida: ${expectedGuests} qof. Codsi: ${notes.trim()}`
+          : `WhatsApp (${displayBusinessNumber}) • Nooca: ${eventLabel}. Martida: ${expectedGuests} qof.`
+      };
+      onWhatsAppBooking(waOrder);
+    }
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -63,12 +174,12 @@ export const WeddingModal: React.FC<WeddingModalProps> = ({
 
     const orderId = `${isRegularEvent ? 'EVT' : 'WED'}-${Math.floor(100 + Math.random() * 900)}`;
     const weddingTax = Number((totalPrice * 0.05).toFixed(2));
-    const eventLabel = isRegularEvent ? 'Xaflad Caadi ah' : 'Aroos';
 
     const newOrder: Order = {
       id: orderId,
       receiptNumber: `RCP-${Math.floor(100 + Math.random() * 900)}`,
       type: 'wedding',
+      bookingChannel: 'web',
       details: isRegularEvent
         ? `${weddingHall.name} - Xaflad Caadi ah (Hoolka #${weddingHall.number}) - ${weddingDate}`
         : `${weddingHall.name} (Hoolka #${weddingHall.number}) - ${weddingDate}`,
@@ -396,18 +507,13 @@ export const WeddingModal: React.FC<WeddingModalProps> = ({
             </div>
           </div>
 
-          {/* Footer buttons */}
-          <div className="pt-2 flex items-center justify-end gap-2.5">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-stone-300 text-xs font-bold transition-all cursor-pointer"
-            >
-              Jooji
-            </button>
+          {/* Two Booking Options matching Apartment Modal */}
+          <div className="space-y-3 pt-1">
+            {/* Option 1: Direct Confirmation (Lands in Admin & Firebase) */}
             <button
               type="submit"
-              className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-500 hover:brightness-110 text-stone-950 font-black text-xs shadow-xl transition-all cursor-pointer flex items-center gap-2"
+              id="confirm-wedding-booking-btn"
+              className="w-full py-4 bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-stone-950 font-black rounded-2xl shadow-xl shadow-amber-500/20 text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer hover:scale-[1.01] transition-all"
             >
               {isRegularEvent ? (
                 <PartyPopper className="w-4 h-4 text-stone-950" />
@@ -416,9 +522,45 @@ export const WeddingModal: React.FC<WeddingModalProps> = ({
               )}
               <span>
                 {isRegularEvent
-                  ? 'Xaqiiji Boos-Qabsashada Xafladda 🎉'
-                  : 'Xaqiiji Boos-Qabsashada Hoolka 💍'}
+                  ? `Xaqiiji Boos-Qabsashada Xafladda ($${totalPrice}.00)`
+                  : `Xaqiiji Boos-Qabsashada Hoolka ($${totalPrice}.00)`}
               </span>
+            </button>
+
+            {whatsappError && (
+              <p
+                role="alert"
+                className="text-xs text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-xl px-3.5 py-2.5 text-center font-medium"
+              >
+                {whatsappError}
+              </p>
+            )}
+
+            {/* Option 2: Send & Chat via WhatsApp (also logs inquiry to Admin & Firebase) */}
+            <a
+              id="send-wedding-whatsapp-btn"
+              href={whatsappUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={handleWhatsAppClick}
+              className="w-full py-3.5 sm:py-4 px-4 bg-gradient-to-r from-[#1fa855] to-[#128C7E] hover:from-[#25D366] hover:to-[#16a34a] border border-[#25D366]/40 text-white font-black rounded-2xl shadow-xl shadow-[#25D366]/15 text-xs sm:text-sm flex items-center justify-center gap-2.5 cursor-pointer hover:scale-[1.01] active:scale-[0.99] transition-all"
+            >
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 32 32"
+                className="w-5 h-5 fill-current shrink-0"
+              >
+                <path d="M16.004 2.667C8.64 2.667 2.67 8.637 2.67 16c0 2.352.616 4.648 1.787 6.672L2.667 29.333l6.826-1.79A13.28 13.28 0 0 0 16.004 29.333C23.368 29.333 29.337 23.363 29.337 16S23.368 2.667 16.004 2.667zm0 24.442c-2.054 0-4.066-.552-5.821-1.594l-.418-.248-4.05 1.062 1.081-3.949-.272-.433a11.08 11.08 0 0 1-1.698-5.947c0-6.128 4.985-11.113 11.113-11.113 2.968 0 5.758 1.157 7.857 3.257a11.04 11.04 0 0 1 3.256 7.856c0 6.128-4.985 11.113-11.048 11.109zm6.096-8.327c-.334-.167-1.977-.976-2.283-1.088-.306-.111-.529-.167-.751.167-.223.334-.863 1.088-1.058 1.311-.195.223-.39.251-.724.084-.334-.167-1.41-.52-2.686-1.658-.993-.886-1.663-1.98-1.858-2.314-.195-.334-.021-.515.146-.681.15-.15.334-.39.501-.585.167-.195.223-.334.334-.557.111-.223.056-.418-.028-.585-.084-.167-.751-1.812-1.03-2.481-.271-.651-.547-.563-.751-.573-.194-.01-.417-.012-.64-.012s-.585.084-.891.418c-.306.334-1.169 1.143-1.169 2.787s1.197 3.233 1.364 3.456c.167.223 2.355 3.597 5.706 5.044.797.344 1.419.55 1.904.704.8.254 1.528.218 2.104.132.642-.096 1.977-.808 2.256-1.589.278-.781.278-1.45.195-1.589-.084-.139-.306-.223-.64-.39z" />
+              </svg>
+              <span>Ku Dir &amp; Kala Hadal WhatsApp</span>
+            </a>
+
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-full py-2.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-stone-400 hover:text-stone-200 text-xs font-bold transition-all cursor-pointer"
+            >
+              Jooji
             </button>
           </div>
         </form>

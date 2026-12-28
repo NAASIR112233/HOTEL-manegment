@@ -100,7 +100,8 @@ interface SuperAdminControlsProps {
   onEditWaiter?: (waiterId: string, updatedData: { name: string; role: string; avatar: string; activeShift: string; phone: string }) => void;
   onDeleteWaiter?: (waiterId: string) => void;
   onUpdateWaiterAvatar: (waiterId: string, newAvatarUrl: string) => void;
-  onUpdateStaffCredentials?: (waiterId: string, loginId: string, loginUsername: string, updatedName?: string, updatedRole?: string) => void;
+  onUpdateStaffCredentials?: (waiterId: string, shiftId: string, updatedName?: string) => void;
+  onClearStaffCredentials?: (waiterId: string) => void;
   districts?: DeliveryDistrict[];
   onAddNewDistrict?: (districtData: Omit<DeliveryDistrict, 'id'>) => void;
   onUpdateDistrict?: (districtId: string, updatedData: Partial<DeliveryDistrict>) => void;
@@ -138,6 +139,7 @@ export const SuperAdminControls: React.FC<SuperAdminControlsProps> = ({
   onDeleteWaiter,
   onUpdateWaiterAvatar,
   onUpdateStaffCredentials,
+  onClearStaffCredentials,
   districts = [],
   onAddNewDistrict,
   onUpdateDistrict,
@@ -804,7 +806,7 @@ export const SuperAdminControls: React.FC<SuperAdminControlsProps> = ({
             }`}
           >
             <Users className="w-4 h-4" />
-            <span>ID &amp; Username Shaqaalaha ({waiters.filter((w) => !w.isSuperAdmin).length})</span>
+            <span>Magaca &amp; Shift ID Shaqaalaha ({waiters.filter((w) => !w.isSuperAdmin).length})</span>
           </button>
         </div>
       </div>
@@ -1867,13 +1869,19 @@ export const SuperAdminControls: React.FC<SuperAdminControlsProps> = ({
                       </div>
                       {!isSuper && (() => {
                         const creds = getEffectiveStaffCredentials(waiter);
+                        const hasCreds = Boolean(creds.loginId);
                         return (
                           <div className="pt-2 mt-1 border-t border-stone-800/80 flex items-center justify-between gap-2">
-                            <div className="min-w-0 truncate text-[11px] font-mono text-stone-300">
-                              <span className="text-amber-300 font-bold">{creds.loginId}</span>
-                              <span className="text-stone-600 mx-1">•</span>
-                              <span className="text-emerald-300">{creds.loginUsername}</span>
-                            </div>
+                            {hasCreds ? (
+                              <div className="min-w-0 truncate text-[11px] font-mono text-stone-300">
+                                <span className="text-stone-500 mr-1">Shift ID:</span>
+                                <span className="text-amber-300 font-bold">{creds.loginId}</span>
+                              </div>
+                            ) : (
+                              <span className="text-[11px] font-bold text-stone-500 italic">
+                                Shift ID Lama Sameyn
+                              </span>
+                            )}
                             <button
                               type="button"
                               onClick={(e) => {
@@ -1882,7 +1890,7 @@ export const SuperAdminControls: React.FC<SuperAdminControlsProps> = ({
                               }}
                               className="text-[10px] font-bold text-amber-400 hover:text-amber-300 underline shrink-0 cursor-pointer"
                             >
-                              Beddel ID
+                              {hasCreds ? 'Beddel Shift ID' : 'Samee Shift ID'}
                             </button>
                           </div>
                         );
@@ -2541,7 +2549,7 @@ export const SuperAdminControls: React.FC<SuperAdminControlsProps> = ({
 
                 <div className="p-3.5 rounded-2xl bg-stone-900/90 border border-stone-800 text-[11px] text-stone-400 leading-relaxed space-y-2.5">
                   <p>
-                    🔒 <strong>Amniga Shaqaalaha:</strong> Shaqaalaha caadiga ah ma ogaan karaan ID-gan iyo Password-ka Super Admin-ka. Qof kastaa wuxuu leeyahay <strong>Staff ID &amp; Username</strong> u gaar ah oo adigu kaliya aad beddeli karto marka uu ilaawo.
+                    🔒 <strong>Amniga Shaqaalaha:</strong> Shaqaalaha caadiga ah ma ogaan karaan ID-gan iyo Password-ka Super Admin-ka. Qof kastaa wuxuu ku galaa kaliya <strong>Magaca Buuxa &amp; Shift ID</strong> oo adigu kaliya aad siiso ama beddeli karto.
                   </p>
                   <button
                     type="button"
@@ -2549,7 +2557,7 @@ export const SuperAdminControls: React.FC<SuperAdminControlsProps> = ({
                     className="w-full py-2 px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all"
                   >
                     <Users className="w-3.5 h-3.5" />
-                    <span>Maamul ID &amp; Username Shaqaalaha &rarr;</span>
+                    <span>Maamul Magaca &amp; Shift ID Shaqaalaha &rarr;</span>
                   </button>
                 </div>
               </div>
@@ -2563,6 +2571,7 @@ export const SuperAdminControls: React.FC<SuperAdminControlsProps> = ({
         <StaffCredentialsManager
           waiters={waiters}
           onUpdateStaffCredentials={onUpdateStaffCredentials}
+          onClearStaffCredentials={onClearStaffCredentials}
           showToast={showToast}
         />
       )}

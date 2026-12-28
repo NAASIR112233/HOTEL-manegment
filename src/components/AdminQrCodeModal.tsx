@@ -4,11 +4,7 @@ import {
   QrCode, 
   Download, 
   Printer, 
-  Sparkles, 
-  ShieldCheck, 
-  Utensils, 
-  Smartphone,
-  CheckCircle2
+  ShieldCheck
 } from 'lucide-react';
 import { sounds } from '../utils/audio';
 
@@ -18,7 +14,7 @@ interface AdminQrCodeModalProps {
   showToast?: (title: string, desc: string) => void;
 }
 
-const QR_IMAGE_SRC = '/assets/aistudio/image_0ff1127a.png';
+const QR_IMAGE_SRC = '/assets/aistudio/qr_code_only.png';
 
 export const AdminQrCodeModal: React.FC<AdminQrCodeModalProps> = ({
   isOpen,
@@ -115,18 +111,11 @@ export const AdminQrCodeModal: React.FC<AdminQrCodeModalProps> = ({
                 display: block;
                 margin: 0 auto;
               }
-              .note {
-                margin-top: 12px;
-                font-size: 13px;
-                font-weight: 700;
-                color: #065f46;
-              }
             </style>
           </head>
           <body>
             <div class="card">
               <img id="qr-print-img" src="${absoluteImgUrl}" alt="Hotel &amp; Restaurant QR Code" />
-              <div class="note">Ku sawir taleefanka si uu website-ka oo dhan u furo</div>
             </div>
           </body>
           </html>
@@ -207,82 +196,17 @@ export const AdminQrCodeModal: React.FC<AdminQrCodeModalProps> = ({
         </div>
 
         {/* Pure QR Code Display Card - Printable Section */}
-        <div className="py-4 flex flex-col items-center text-center relative z-10">
+        <div className="py-5 flex flex-col items-center text-center relative z-10">
           <div 
             ref={printAreaRef}
             className="bg-white p-4 rounded-3xl border-4 border-amber-500/90 shadow-2xl shadow-amber-500/10 flex flex-col items-center max-w-[340px] w-full"
           >
-            {/* Card Brand Header */}
-            <div className="w-full flex items-center justify-center gap-2 pb-2 mb-2 border-b border-stone-200">
-              <div className="w-6 h-6 rounded-lg bg-amber-500 flex items-center justify-center text-stone-950 shadow-sm">
-                <Utensils className="w-3.5 h-3.5" />
-              </div>
-              <span className="text-xs font-black tracking-wider text-stone-900 uppercase">
-                Hotel & Restaurant
-              </span>
-            </div>
-
-            {/* Official QR Code Image */}
-            <div className="bg-white p-1 rounded-2xl flex items-center justify-center w-full">
-              <img
-                src={QR_IMAGE_SRC}
-                alt="Hotel & Restaurant QR Code"
-                className="w-full max-w-[290px] h-auto rounded-xl object-contain"
-              />
-            </div>
-
-            {/* Clean scan label - NO raw URLs printed */}
-            <div className="mt-2 pt-2 border-t border-stone-200 w-full text-center">
-              <p className="text-xs text-emerald-800 font-black flex items-center justify-center gap-1">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                Ku sawir taleefanka si uu website-ka oo dhan u furo
-              </p>
-              <p className="text-[10px] text-stone-500 font-medium mt-0.5">
-                Xor ayaad u tahay inaad daabacato ama miisaska dhigto
-              </p>
-            </div>
-          </div>
-
-          {/* How to Scan on Mobile Instructions */}
-          <div className="mt-4 p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-left w-full space-y-2.5">
-            <div className="flex items-center gap-1.5 text-xs font-black text-amber-400">
-              <Smartphone className="w-4 h-4" />
-              <span>Sida Taleefanka Loogu Furo:</span>
-            </div>
-
-            <div className="p-2.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-[11px] text-amber-200 leading-relaxed">
-              <strong className="text-amber-400 block mb-0.5">📱 Kaamirada kaliya ku toosi QR-ka:</strong>
-              Kaamirada taleefankaaga ku toosi koodhka kor ku yaal, kadib riix badhanka/link-ga huruudda ah ee shaashadda kaamirada ka soo baxa si uu toos ugu furo website-ka oo dhamaystiran.
-            </div>
-
-            <ul className="text-[11px] text-stone-300 space-y-1 pl-1">
-              <li className="flex items-center gap-1.5">
-                <span className="text-emerald-400 font-bold">✓</span>
-                <span>Uma baahna wax login ah ama account galitaan ah.</span>
-              </li>
-              <li className="flex items-center gap-1.5">
-                <span className="text-emerald-400 font-bold">✓</span>
-                <span>Toos ayuu u furayaa Menu-ga, Qolalka Hotel-ka, Hoolalka iyo Dalabaadka.</span>
-              </li>
-            </ul>
-          </div>
-
-          {/* Description list of all accessible sections via this QR */}
-          <div className="mt-3 p-3 rounded-2xl bg-stone-950/50 border border-stone-800/80 text-left w-full space-y-1.5">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-stone-300">
-              <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-              <span>Qeybaha uu qofku ka heli karo website-ka marka uu furo:</span>
-            </div>
-            <div className="grid grid-cols-2 gap-1.5 text-[11px] text-stone-400 pt-1">
-              <span className="flex items-center gap-1 text-emerald-400">✓ Home (Bogga Guud)</span>
-              <span className="flex items-center gap-1 text-emerald-400">✓ Food & Drinks Menu</span>
-              <span className="flex items-center gap-1 text-emerald-400">✓ Hotel Apartments (60)</span>
-              <span className="flex items-center gap-1 text-emerald-400">✓ Dining Halls (20)</span>
-              <span className="flex items-center gap-1 text-emerald-400">✓ Wedding Halls (10)</span>
-              <span className="flex items-center gap-1 text-emerald-400">✓ Online Delivery</span>
-              <span className="flex items-center gap-1 text-emerald-400">✓ About Us & Contact</span>
-              <span className="flex items-center gap-1 text-emerald-400">✓ Live Order & Cart</span>
-            </div>
+            {/* Pure Official QR Code Image (No text) */}
+            <img
+              src={QR_IMAGE_SRC}
+              alt="QR Code"
+              className="w-full max-w-[300px] h-auto rounded-xl object-contain"
+            />
           </div>
         </div>
 

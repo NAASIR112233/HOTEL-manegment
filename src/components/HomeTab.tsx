@@ -38,20 +38,19 @@ export const HomeTab: React.FC<HomeTabProps> = ({
       {/* Full-Bleed Edge-to-Edge Hero Background Image (Online & Offline Guaranteed) */}
       <div
         id="hero-banner"
-        className="w-full h-[78vh] sm:h-[88vh] min-h-[520px] max-h-[920px] relative flex flex-col justify-end items-center text-center px-4 sm:px-6 lg:px-8 pt-16 pb-7 sm:pb-10 overflow-hidden bg-stone-950 bg-cover bg-center"
+        className="w-full h-[78vh] sm:h-[88vh] min-h-[520px] max-h-[920px] relative flex flex-col justify-end items-center text-center px-4 sm:px-6 lg:px-8 pt-16 pb-7 sm:pb-10 overflow-hidden bg-stone-950 bg-cover bg-[center_20%]"
         style={{
           backgroundImage: `url("${heroSrc}")`
         }}
       >
         <img
           src={heroSrc}
-          alt="Hotel Restaurant Luxury Dining & Open Kitchen"
+          alt="Burao International Hotel"
           loading="eager"
           decoding="sync"
           onError={handleImageError}
           draggable={false}
-          className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none select-none"
-          style={{ filter: 'brightness(1.04) contrast(1.03) saturate(1.04)' }}
+          className="absolute inset-0 w-full h-full object-cover object-[center_20%] pointer-events-none select-none"
         />
 
         {/* Subtle bottom gradient so the 3 lowered buttons stay sharp while preserving golden lighting */}

@@ -17,7 +17,7 @@ export default defineConfig(() => {
           'pwa-192x192.png',
           'pwa-512x512.png',
           'pwa-maskable-512x512.png',
-          'assets/aistudio/kgvFw5OROx4gIi58HyAfsAg6xNbxVxZ9gyBxorS78W7pTGbPaIYK_hZqzU-HblqCnn3VQ8w3qgKX0km5ZS85PCblfVu1kbSBWwMy5E1MrjmEE_vNE8zPsDSxGngDAixAySu7i2qzupgfu3w2BIUNWohILX6919bWhJBe-jhGMdw_a27effa6.jpg',
+          'assets/aistudio/Vivid_Nighttime_Hotel_Facade_2bc20897.png',
         ],
         manifest: {
           id: '/',

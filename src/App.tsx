@@ -45,11 +45,9 @@ import { EditWeddingHallModal } from './components/EditWeddingHallModal';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { BellRing, X } from 'lucide-react';
 import {
-  generateNextStaffLoginId,
-  generateStaffUsername,
   normalizeStaffId,
-  normalizeStaffUsername,
   getEffectiveStaffCredentials,
+  stripLegacySeededCredentials,
 } from './utils/adminAuth';
 import { 
   subscribeToOrders, 
@@ -111,11 +109,13 @@ export default function App() {
   });
   const [waiters, setWaiters] = useState<WaiterProfile[]>(() => {
     const saved = localStorage.getItem('hotel_restaurant_waiters');
-    return saved ? JSON.parse(saved) : WAITERS_LIST;
+    const parsed: WaiterProfile[] = saved ? JSON.parse(saved) : WAITERS_LIST;
+    return parsed.map(stripLegacySeededCredentials);
   });
   const [activeWaiter, setActiveWaiter] = useState<WaiterProfile>(() => {
     const saved = localStorage.getItem('hotel_restaurant_waiters');
-    const list: WaiterProfile[] = saved ? JSON.parse(saved) : WAITERS_LIST;
+    const rawList: WaiterProfile[] = saved ? JSON.parse(saved) : WAITERS_LIST;
+    const list = rawList.map(stripLegacySeededCredentials);
     const isSuperAuth = localStorage.getItem('hotel_restaurant_superadmin_auth') === 'true';
     if (isSuperAuth) {
       return list.find((w) => w.isSuperAdmin) || list[0];
@@ -226,7 +226,12 @@ export default function App() {
 
     const unsubWaiters = subscribeToWaiters((cloudWaiters) => {
       if (cloudWaiters && cloudWaiters.length > 0) {
-        setWaiters(cloudWaiters);
+        const cleaned = cloudWaiters.map(stripLegacySeededCredentials);
+        setWaiters(cleaned);
+        setActiveWaiter((prev) => {
+          const match = cleaned.find((w) => w.id === prev.id);
+          return match || prev;
+        });
       }
     });
 
@@ -283,7 +288,7 @@ export default function App() {
       }
       showToast(
         `Ku Soo Dhowow ${staffWaiter ? staffWaiter.name : 'Shaqaale'}!`,
-        "Waxaad ku soo gashay ID-gaaga iyo Username-kaaga (Dalab aqbalid kaliya - wax tafatir ah ma laha)."
+        "Waxaad ku soo gashay Magacaaga Buuxa iyo Shift ID-gaaga (Dalab aqbalid kaliya - wax tafatir ah ma laha)."
       );
     }
     setActiveTab('waiter');
@@ -904,6 +909,22 @@ export default function App() {
     );
   };
 
+  // Sync Wedding / Event Hall WhatsApp Booking Request to Firebase & Live Admin Orders
+  const handleWhatsAppWeddingBooking = (whatsappOrder: Order) => {
+    setOrders((prev) => {
+      const exists = prev.some((o) => o.id === whatsappOrder.id);
+      if (exists) {
+        return prev.map((o) => (o.id === whatsappOrder.id ? whatsappOrder : o));
+      }
+      return [whatsappOrder, ...prev];
+    });
+    syncOrderToFirebase(whatsappOrder);
+    showToast(
+      "Codsi WhatsApp Hoolka Waa La Diiwaangeliyay 📱",
+      `Dalabka ${whatsappOrder.customerName} (${whatsappOrder.weddingDate || 'Hoolka'}) waxaa lagu xiray Admin & Firebase.`
+    );
+  };
+
   // Delivery District Management Handlers
   const handleAddNewDistrict = (districtData: Omit<DeliveryDistrict, 'id'>) => {
     const newDistrict: DeliveryDistrict = {
@@ -1033,7 +1054,7 @@ export default function App() {
     );
   };
 
-  // 8. Super Admin: Add New Waiter (auto-assigns unique Staff ID & Username)
+  // 8. Super Admin: Add New Waiter (no pre-made ID/Username; Admin creates one manually)
   const handleAddNewWaiter = (waiterData: {
     name: string;
     role: string;
@@ -1041,8 +1062,6 @@ export default function App() {
     activeShift: string;
     phone: string;
   }) => {
-    const generatedLoginId = generateNextStaffLoginId(waiters);
-    const generatedUsername = generateStaffUsername(waiterData.name, waiters);
     const newWaiter: WaiterProfile = {
       id: `waiter-${Date.now()}`,
       name: waiterData.name,
@@ -1053,39 +1072,34 @@ export default function App() {
       rating: 5.0,
       completedOrdersCount: 0,
       isSuperAdmin: false,
-      loginId: generatedLoginId,
-      loginUsername: generatedUsername,
-      credentialsUpdatedAt: new Date().toISOString()
+      loginId: '',
+      loginUsername: ''
     };
     setWaiters((prev) => [...prev, newWaiter]);
     syncWaiterToFirebase(newWaiter);
     sounds.playOrderBell();
     showToast(
       "Waiter Cusub Waa La Diiwaangeliyay!",
-      `${newWaiter.name} — ID: ${generatedLoginId} | Username: ${generatedUsername}`
+      `${newWaiter.name} — U tag "Magaca & Shift ID Shaqaalaha" si aad ugu samayso Shift ID.`
     );
   };
 
-  // 8b. Super Admin Only: Update/Reset a Staff Member's Name, Role, Login ID & Username
+  // 8b. Super Admin Only: Update/Reset a Staff Member's Full Name & Shift ID
   const handleUpdateStaffCredentials = (
     waiterId: string,
-    rawLoginId: string,
-    rawUsername: string,
-    rawName?: string,
-    rawRole?: string
+    rawShiftId: string,
+    rawName?: string
   ) => {
     if (!isSuperAdminUser) {
       showToast(
         "Awoodda Waa Xaddidantahay 🔒",
-        "Kaliya Super Admin-ka ayaa beddeli kara magaca, ID-ga, iyo Username-ka shaqaalaha."
+        "Kaliya Super Admin-ka ayaa beddeli kara magaca iyo Shift ID-ga shaqaalaha."
       );
       return;
     }
 
-    const cleanId = normalizeStaffId(rawLoginId);
-    const cleanUsername = normalizeStaffUsername(rawUsername);
-    const cleanName = typeof rawName === 'string' ? rawName.trim().slice(0, 80) : undefined;
-    const cleanRole = typeof rawRole === 'string' ? rawRole.trim().slice(0, 80) : undefined;
+    const cleanShiftId = normalizeStaffId(rawShiftId);
+    const cleanName = typeof rawName === 'string' ? rawName.trim().replace(/\s+/g, ' ').slice(0, 80) : undefined;
 
     if (cleanName !== undefined && cleanName.length < 2) {
       showToast(
@@ -1095,70 +1109,94 @@ export default function App() {
       return;
     }
 
-    if (cleanId.length < 3 || cleanUsername.length < 3) {
+    if (cleanShiftId.length < 3) {
       showToast(
-        "Xog Aan Sax Ahayn",
-        "Staff ID iyo Username mid walba waa inuu ahaadaa ugu yaraan 3 xaraf/nambar."
+        "Shift ID Aan Sax Ahayn",
+        "Shift ID-gu waa inuu ahaadaa ugu yaraan 3 xaraf ama nambar."
       );
       return;
     }
 
     const duplicate = waiters.find(
-      (w, idx) =>
+      (w) =>
         !w.isSuperAdmin &&
         w.id !== waiterId &&
         (() => {
-          const c = getEffectiveStaffCredentials(w, idx + 2);
-          return c.loginId.toUpperCase() === cleanId || c.loginUsername.toLowerCase() === cleanUsername;
+          const c = getEffectiveStaffCredentials(w);
+          return c.loginId !== '' && c.loginId === cleanShiftId;
         })()
     );
     if (duplicate) {
       showToast(
-        "ID ama Username Horey Ayuu U Jiraa",
-        `Fadlan dooro ID ama Username ka duwan kan uu isticmaalo ${duplicate.name}.`
+        "Shift ID Horey Ayuu U Jiraa",
+        `Fadlan dooro Shift ID ka duwan kan uu isticmaalo ${duplicate.name}.`
       );
       return;
     }
 
-    const updatedAt = new Date().toISOString();
-    let finalName = '';
+    const targetWaiter = waiters.find((w) => w.id === waiterId && !w.isSuperAdmin);
+    if (!targetWaiter) return;
 
-    setWaiters((prev) =>
-      prev.map((w) => {
-        if (w.id === waiterId && !w.isSuperAdmin) {
-          finalName = cleanName || w.name;
-          const updated: WaiterProfile = {
-            ...w,
-            name: finalName,
-            role: cleanRole || w.role,
-            loginId: cleanId,
-            loginUsername: cleanUsername,
-            credentialsUpdatedAt: updatedAt
-          };
-          syncWaiterToFirebase(updated);
-          return updated;
-        }
-        return w;
-      })
-    );
+    const updatedAt = new Date().toISOString();
+    const finalName = cleanName || targetWaiter.name;
+    const updatedWaiter: WaiterProfile = {
+      ...targetWaiter,
+      name: finalName,
+      loginId: cleanShiftId,
+      loginUsername: '',
+      credentialsUpdatedAt: updatedAt
+    };
+
+    const nextWaiters = waiters.map((w) => (w.id === waiterId ? updatedWaiter : w));
+    setWaiters(nextWaiters);
+    localStorage.setItem('hotel_restaurant_waiters', JSON.stringify(nextWaiters));
+    syncWaiterToFirebase(updatedWaiter);
 
     setActiveWaiter((prev) =>
-      prev.id === waiterId && !prev.isSuperAdmin
-        ? {
-            ...prev,
-            name: cleanName || prev.name,
-            role: cleanRole || prev.role,
-            loginId: cleanId,
-            loginUsername: cleanUsername,
-            credentialsUpdatedAt: updatedAt
-          }
-        : prev
+      prev.id === waiterId && !prev.isSuperAdmin ? updatedWaiter : prev
     );
 
     sounds.playAddChime();
     showToast(
-      "Xogta Shaqaalaha Waa La Cusboonaysiiyay! 🔑",
-      `${finalName || 'Shaqaalaha'} -> ID: ${cleanId} | Username: ${cleanUsername}`
+      "Shift ID Waa La Kaydiyay! 🔑",
+      `${finalName} -> Shift ID: ${cleanShiftId}`
+    );
+  };
+
+  // 8c. Super Admin Only: Remove/Revoke a Staff Member's Shift ID
+  const handleClearStaffCredentials = (waiterId: string) => {
+    if (!isSuperAdminUser) {
+      showToast(
+        "Awoodda Waa Xaddidantahay 🔒",
+        "Kaliya Super Admin-ka ayaa ka saari kara Shift ID-ga shaqaalaha."
+      );
+      return;
+    }
+
+    const targetWaiter = waiters.find((w) => w.id === waiterId && !w.isSuperAdmin);
+    if (!targetWaiter) return;
+
+    const updatedAt = new Date().toISOString();
+    const clearedWaiter: WaiterProfile = {
+      ...targetWaiter,
+      loginId: '',
+      loginUsername: '',
+      credentialsUpdatedAt: updatedAt
+    };
+
+    const nextWaiters = waiters.map((w) => (w.id === waiterId ? clearedWaiter : w));
+    setWaiters(nextWaiters);
+    localStorage.setItem('hotel_restaurant_waiters', JSON.stringify(nextWaiters));
+    syncWaiterToFirebase(clearedWaiter);
+
+    setActiveWaiter((prev) =>
+      prev.id === waiterId && !prev.isSuperAdmin ? clearedWaiter : prev
+    );
+
+    sounds.playAddChime();
+    showToast(
+      "Shift ID-ga Waa La Saaray",
+      `${targetWaiter.name} hadda Shift ID ma laha. Mid cusub ayaad u samayn kartaa.`
     );
   };
 
@@ -1456,6 +1494,7 @@ export default function App() {
                   onDeleteWaiter={handleDeleteWaiter}
                   onUpdateWaiterAvatar={handleUpdateWaiterAvatar}
                   onUpdateStaffCredentials={handleUpdateStaffCredentials}
+                  onClearStaffCredentials={handleClearStaffCredentials}
                   districts={districts}
                   onAddNewDistrict={handleAddNewDistrict}
                   onUpdateDistrict={handleUpdateDistrict}
@@ -1511,6 +1550,8 @@ export default function App() {
         isOpen={!!bookingModalWeddingHall}
         onClose={() => setBookingModalWeddingHall(null)}
         onConfirmBooking={handleConfirmWeddingBooking}
+        onWhatsAppBooking={handleWhatsAppWeddingBooking}
+        whatsappBusinessNumber={contactInfo.whatsappNumber}
         initialEventType={bookingWeddingEventType}
       />
 
@@ -1519,6 +1560,7 @@ export default function App() {
         isOpen={isAdminLoginOpen}
         onClose={() => setIsAdminLoginOpen(false)}
         waiters={waiters}
+        onSyncWaiters={(fresh) => setWaiters(fresh)}
         onLoginSuccess={handleAdminLoginSuccess}
       />
 

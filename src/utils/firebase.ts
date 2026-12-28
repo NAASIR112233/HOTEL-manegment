@@ -12,6 +12,7 @@ import {
   deleteDoc, 
   onSnapshot,
   getDocs,
+  getDocsFromServer,
   writeBatch,
   type Firestore
 } from 'firebase/firestore';
@@ -332,6 +333,26 @@ export async function deleteWaiterFromFirebase(waiterId: string) {
     await deleteDoc(doc(db, COLLECTIONS.WAITERS, waiterId));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function fetchWaitersFromFirebase(): Promise<WaiterProfile[]> {
+  const colRef = collection(db, COLLECTIONS.WAITERS);
+  try {
+    let snapshot;
+    try {
+      snapshot = await getDocsFromServer(colRef);
+    } catch {
+      snapshot = await getDocs(colRef);
+    }
+    const list: WaiterProfile[] = [];
+    snapshot.forEach((docSnap) => {
+      list.push(docSnap.data() as WaiterProfile);
+    });
+    return list;
+  } catch (error) {
+    console.warn('Could not fetch fresh waiters from Firebase:', error);
+    return [];
   }
 }
 

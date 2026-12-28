@@ -8,7 +8,6 @@ import {
   Copy,
   Check,
   Edit3,
-  RefreshCw,
   Eye,
   EyeOff,
   AlertTriangle,
@@ -16,15 +15,12 @@ import {
   X,
   UserCheck,
   User,
-  Phone,
-  Clock,
-  Briefcase,
+  Trash2,
+  Plus,
 } from 'lucide-react';
 import {
   getEffectiveStaffCredentials,
-  generateNextStaffLoginId,
   normalizeStaffId,
-  normalizeStaffUsername,
 } from '../utils/adminAuth';
 import { sounds } from '../utils/audio';
 
@@ -32,50 +28,50 @@ interface StaffCredentialsManagerProps {
   waiters: WaiterProfile[];
   onUpdateStaffCredentials: (
     waiterId: string,
-    loginId: string,
-    loginUsername: string,
-    updatedName?: string,
-    updatedRole?: string
+    shiftId: string,
+    updatedName?: string
   ) => void;
+  onClearStaffCredentials?: (waiterId: string) => void;
   showToast: (title: string, desc: string) => void;
 }
 
 export const StaffCredentialsManager: React.FC<StaffCredentialsManagerProps> = ({
   waiters,
   onUpdateStaffCredentials,
+  onClearStaffCredentials,
   showToast,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [revealedIds, setRevealedIds] = useState<Record<string, boolean>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  // View / Edit modal state
+  // View / Edit modal state (ONLY Full Name & Shift ID)
   const [activeWaiterId, setActiveWaiterId] = useState<string | null>(null);
   const [modalMode, setModalMode] = useState<'view' | 'edit'>('view');
   const [draftName, setDraftName] = useState('');
-  const [draftRole, setDraftRole] = useState('');
-  const [draftLoginId, setDraftLoginId] = useState('');
-  const [draftUsername, setDraftUsername] = useState('');
+  const [draftShiftId, setDraftShiftId] = useState('');
   const [formError, setFormError] = useState('');
+  const [confirmClearId, setConfirmClearId] = useState<string | null>(null);
 
   const allStaff = useMemo(() => {
     const nonAdmins = waiters.filter((w) => !w.isSuperAdmin);
-    return nonAdmins.map((waiter, idx) => ({
-      waiter,
-      creds: getEffectiveStaffCredentials(waiter, idx + 2),
-    }));
+    return nonAdmins.map((waiter) => {
+      const { loginId } = getEffectiveStaffCredentials(waiter);
+      return {
+        waiter,
+        shiftId: loginId,
+        hasShiftId: Boolean(loginId),
+      };
+    });
   }, [waiters]);
 
   const staffList = useMemo(() => {
     if (!searchQuery.trim()) return allStaff;
     const q = searchQuery.trim().toLowerCase();
     return allStaff.filter(
-      ({ waiter, creds }) =>
+      ({ waiter, shiftId }) =>
         waiter.name.toLowerCase().includes(q) ||
-        waiter.role.toLowerCase().includes(q) ||
-        waiter.phone.toLowerCase().includes(q) ||
-        creds.loginId.toLowerCase().includes(q) ||
-        creds.loginUsername.toLowerCase().includes(q)
+        shiftId.toLowerCase().includes(q)
     );
   }, [allStaff, searchQuery]);
 
@@ -84,37 +80,35 @@ export const StaffCredentialsManager: React.FC<StaffCredentialsManagerProps> = (
     [allStaff, activeWaiterId]
   );
 
+  const assignedCount = allStaff.filter((e) => e.hasShiftId).length;
+
   const openModal = (
     waiter: WaiterProfile,
-    currentId: string,
-    currentUsername: string,
+    currentShiftId: string,
     mode: 'view' | 'edit'
   ) => {
     setActiveWaiterId(waiter.id);
     setModalMode(mode);
     setDraftName(waiter.name);
-    setDraftRole(waiter.role);
-    setDraftLoginId(currentId);
-    setDraftUsername(currentUsername);
+    setDraftShiftId(currentShiftId);
     setFormError('');
+    setConfirmClearId(null);
   };
 
   const closeModal = () => {
     setActiveWaiterId(null);
     setDraftName('');
-    setDraftRole('');
-    setDraftLoginId('');
-    setDraftUsername('');
+    setDraftShiftId('');
     setFormError('');
+    setConfirmClearId(null);
   };
 
   const switchToEditMode = () => {
     if (!activeEntry) return;
     setDraftName(activeEntry.waiter.name);
-    setDraftRole(activeEntry.waiter.role);
-    setDraftLoginId(activeEntry.creds.loginId);
-    setDraftUsername(activeEntry.creds.loginUsername);
+    setDraftShiftId(activeEntry.shiftId);
     setFormError('');
+    setConfirmClearId(null);
     setModalMode('edit');
   };
 
@@ -125,74 +119,58 @@ export const StaffCredentialsManager: React.FC<StaffCredentialsManagerProps> = (
     const { waiter } = activeEntry;
     setFormError('');
 
-    const cleanName = draftName.trim().slice(0, 80);
-    const cleanRole = draftRole.trim().slice(0, 80);
-    const cleanId = normalizeStaffId(draftLoginId);
-    const cleanUsername = normalizeStaffUsername(draftUsername);
+    const cleanName = draftName.trim().replace(/\s+/g, ' ').slice(0, 80);
+    const cleanShiftId = normalizeStaffId(draftShiftId);
 
     if (cleanName.length < 2) {
-      setFormError('Magaca shaqaaluhu waa inuu ka koobnaadaa ugu yaraan 2 xaraf.');
+      setFormError('Magaca buuxa ee shaqaaluhu waa inuu ka koobnaadaa ugu yaraan 2 xaraf.');
       return;
     }
-    if (cleanId.length < 3) {
-      setFormError('Staff ID waa inuu ka koobnaadaa ugu yaraan 3 xaraf/nambar (tusaale: STF-02).');
-      return;
-    }
-    if (cleanUsername.length < 3) {
-      setFormError('Username-ku waa inuu ka koobnaadaa ugu yaraan 3 xaraf (xarfo yaryar ama nambaro).');
+    if (cleanShiftId.length < 3) {
+      setFormError('Shift ID waa inuu ka koobnaadaa ugu yaraan 3 xaraf ama nambar.');
       return;
     }
 
     const otherStaff = allStaff.filter((entry) => entry.waiter.id !== waiter.id);
     const duplicateId = otherStaff.find(
-      (entry) => entry.creds.loginId.toUpperCase() === cleanId
+      (entry) => entry.shiftId !== '' && entry.shiftId === cleanShiftId
     );
     if (duplicateId) {
       setFormError(
-        `ID-ga "${cleanId}" waxaa hore u isticmaalay ${duplicateId.waiter.name}. Dooro ID kale.`
+        `Shift ID-ga "${cleanShiftId}" waxaa hore u isticmaalay ${duplicateId.waiter.name}. Dooro mid kale.`
       );
       return;
     }
 
-    const duplicateUsername = otherStaff.find(
-      (entry) => entry.creds.loginUsername.toLowerCase() === cleanUsername
-    );
-    if (duplicateUsername) {
-      setFormError(
-        `Username-ka "${cleanUsername}" waxaa hore u isticmaalay ${duplicateUsername.waiter.name}. Dooro mid kale.`
-      );
-      return;
-    }
-
-    onUpdateStaffCredentials(
-      waiter.id,
-      cleanId,
-      cleanUsername,
-      cleanName,
-      cleanRole || waiter.role
-    );
+    onUpdateStaffCredentials(waiter.id, cleanShiftId, cleanName);
     sounds.playAddChime();
     setRevealedIds((prev) => ({ ...prev, [waiter.id]: true }));
     setModalMode('view');
   };
 
-  const handleCopyCredentials = async (
-    waiter: WaiterProfile,
-    loginId: string,
-    loginUsername: string
-  ) => {
-    const text = `${waiter.name}\nStaff ID: ${loginId}\nUsername: ${loginUsername}`;
+  const handleClear = (waiterId: string) => {
+    if (!onClearStaffCredentials) return;
+    onClearStaffCredentials(waiterId);
+    setDraftShiftId('');
+    setConfirmClearId(null);
+    setFormError('');
+    setRevealedIds((prev) => ({ ...prev, [waiterId]: false }));
+  };
+
+  const handleCopyCredentials = async (waiter: WaiterProfile, shiftId: string) => {
+    if (!shiftId) return;
+    const text = `Magaca Buuxa: ${waiter.name}\nShift ID: ${shiftId}`;
     try {
       await navigator.clipboard.writeText(text);
       setCopiedId(waiter.id);
       sounds.playAddChime();
       showToast(
         'Aqoonsiga Waa La Koobiyeeyay',
-        `ID iyo Username-ka ${waiter.name} waad u diri kartaa.`
+        `Magaca iyo Shift ID-ga ${waiter.name} waad u diri kartaa.`
       );
       setTimeout(() => setCopiedId((prev) => (prev === waiter.id ? null : prev)), 2200);
     } catch {
-      showToast('Koobiyayntu Ma Shaqayn', `ID: ${loginId} | Username: ${loginUsername}`);
+      showToast('Koobiyayntu Ma Shaqayn', `Magaca: ${waiter.name} | Shift ID: ${shiftId}`);
     }
   };
 
@@ -208,7 +186,7 @@ export const StaffCredentialsManager: React.FC<StaffCredentialsManagerProps> = (
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-xl font-extrabold text-stone-100 flex items-center gap-2">
               <Users className="w-5 h-5 text-amber-400" />
-              <span>ID &amp; Username Shaqaalaha (View &amp; Edit)</span>
+              <span>Magaca &amp; Shift ID Shaqaalaha (View &amp; Edit)</span>
             </h3>
             <span className="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-extrabold text-[10px] border border-amber-500/40 uppercase inline-flex items-center gap-1">
               <Crown className="w-3 h-3" />
@@ -216,17 +194,17 @@ export const StaffCredentialsManager: React.FC<StaffCredentialsManagerProps> = (
             </span>
           </div>
           <p className="text-xs text-stone-400 mt-1">
-            Guji <strong className="text-emerald-300">View</strong> ama{' '}
-            <strong className="text-amber-300">Edit</strong> si aad u aragto ama u beddesho{' '}
-            <strong className="text-stone-200">Magaca</strong>,{' '}
-            <strong className="text-amber-300">Staff ID</strong>, iyo{' '}
-            <strong className="text-emerald-300">Username-ka</strong> shaqaale kasta.
+            Shaqaaluhu waxay ku soo galaan kaliya <strong className="text-stone-200">Magaca Buuxa</strong> iyo{' '}
+            <strong className="text-amber-300">Shift ID</strong> uu Admin-ku siiyo.
           </p>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2 shrink-0 flex-wrap">
           <span className="px-3 py-1.5 rounded-xl bg-stone-900 border border-stone-800 text-xs font-bold text-stone-300">
             Shaqaale: <strong className="text-amber-400">{allStaff.length}</strong>
+          </span>
+          <span className="px-3 py-1.5 rounded-xl bg-stone-900 border border-stone-800 text-xs font-bold text-stone-300">
+            Shift ID Leh: <strong className="text-emerald-400">{assignedCount}/{allStaff.length}</strong>
           </span>
         </div>
       </div>
@@ -239,20 +217,19 @@ export const StaffCredentialsManager: React.FC<StaffCredentialsManagerProps> = (
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Raadi shaqaale (magac, xil, taleefan, ID, ama username)..."
+            placeholder="Raadi shaqaale (magaca buuxa ama Shift ID)..."
             className="w-full bg-stone-950 border border-stone-800 focus:border-amber-400 rounded-xl pl-10 pr-4 py-2.5 text-xs sm:text-sm text-stone-100 placeholder-stone-500 focus:outline-none transition-all"
           />
         </div>
         <div className="lg:col-span-5 p-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-200 flex items-start gap-2 leading-relaxed">
           <ShieldCheck className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
           <span>
-            Isbeddel kasta oo lagu sameeyo <strong>Magaca</strong>, <strong>ID</strong> ama{' '}
-            <strong>Username</strong> isla markiiba wuxuu ku kaydsamaa Firebase.
+            Adiga kaliya ayaa siinaya ama beddeli kara <strong>Shift ID</strong>-ga shaqaale kasta — isla markiiba wuxuu ku kaydsamaa Firebase.
           </span>
         </div>
       </div>
 
-      {/* Staff Credential Cards */}
+      {/* Staff Cards */}
       {staffList.length === 0 ? (
         <div className="glass-panel rounded-3xl p-8 border border-stone-800 text-center space-y-2">
           <UserCheck className="w-8 h-8 text-stone-600 mx-auto" />
@@ -263,16 +240,20 @@ export const StaffCredentialsManager: React.FC<StaffCredentialsManagerProps> = (
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          {staffList.map(({ waiter, creds }) => {
+          {staffList.map(({ waiter, shiftId, hasShiftId }) => {
             const isRevealed = !!revealedIds[waiter.id];
             const isCopied = copiedId === waiter.id;
 
             return (
               <div
                 key={waiter.id}
-                className="glass-panel rounded-3xl p-5 sm:p-6 border border-stone-800 hover:border-amber-500/40 transition-all space-y-4"
+                className={`glass-panel rounded-3xl p-5 sm:p-6 border transition-all space-y-4 ${
+                  hasShiftId
+                    ? 'border-stone-800 hover:border-amber-500/40'
+                    : 'border-amber-500/35 hover:border-amber-400/70'
+                }`}
               >
-                {/* Staff Identity Header */}
+                {/* Header */}
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
                     <img
@@ -284,57 +265,59 @@ export const StaffCredentialsManager: React.FC<StaffCredentialsManagerProps> = (
                       <h4 className="text-sm sm:text-base font-black text-stone-100 truncate">
                         {waiter.name}
                       </h4>
-                      <p className="text-xs text-amber-400 font-semibold truncate">{waiter.role}</p>
-                      <p className="text-[11px] text-stone-500 truncate">{waiter.phone}</p>
+                      <span
+                        className={`inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          hasShiftId
+                            ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                            : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                        }`}
+                      >
+                        {hasShiftId ? 'Shift ID Diyaar' : 'Lama Sameyn'}
+                      </span>
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => toggleReveal(waiter.id)}
-                    className="px-2.5 py-1.5 rounded-xl bg-stone-900 hover:bg-stone-800 border border-stone-800 text-[11px] font-bold text-stone-300 hover:text-amber-300 flex items-center gap-1 cursor-pointer shrink-0 transition-colors"
-                  >
-                    {isRevealed ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                    <span>{isRevealed ? 'Qari' : 'Muuji'}</span>
-                  </button>
+                  {hasShiftId && (
+                    <button
+                      type="button"
+                      onClick={() => toggleReveal(waiter.id)}
+                      className="px-2.5 py-1.5 rounded-xl bg-stone-900 hover:bg-stone-800 border border-stone-800 text-[11px] font-bold text-stone-300 hover:text-amber-300 flex items-center gap-1 cursor-pointer shrink-0 transition-colors"
+                    >
+                      {isRevealed ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                      <span>{isRevealed ? 'Qari' : 'Muuji'}</span>
+                    </button>
+                  )}
                 </div>
 
-                {/* Credentials Preview */}
+                {/* ONLY TWO FIELDS: Magaca Buuxa & Shift ID */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="p-3 rounded-2xl bg-stone-950/90 border border-stone-800 space-y-1">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-stone-500 flex items-center gap-1">
-                      <KeyRound className="w-3 h-3 text-amber-400" />
-                      <span>Staff ID</span>
+                      <User className="w-3 h-3 text-emerald-400" />
+                      <span>Magaca Buuxa</span>
                     </span>
-                    <p className="font-mono text-sm font-black text-amber-300 tracking-wide">
-                      {isRevealed ? creds.loginId : '••••••'}
+                    <p className="text-sm font-black text-stone-100 truncate">
+                      {waiter.name}
                     </p>
                   </div>
 
-                  <div className="p-3 rounded-2xl bg-stone-950/90 border border-stone-800 space-y-1">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-stone-500 flex items-center gap-1">
-                      <UserCheck className="w-3 h-3 text-emerald-400" />
-                      <span>Username</span>
+                  <div className="p-3 rounded-2xl bg-stone-950/90 border border-amber-500/30 space-y-1">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400/80 flex items-center gap-1">
+                      <KeyRound className="w-3 h-3 text-amber-400" />
+                      <span>Shift ID</span>
                     </span>
-                    <p className="font-mono text-sm font-black text-emerald-300 tracking-wide truncate">
-                      {isRevealed ? creds.loginUsername : '••••••'}
+                    <p className="font-mono text-sm font-black text-amber-300 tracking-wide truncate">
+                      {hasShiftId ? (isRevealed ? shiftId : '••••••') : 'Lama sameyn'}
                     </p>
                   </div>
                 </div>
-
-                {waiter.credentialsUpdatedAt && (
-                  <p className="text-[10px] text-stone-500">
-                    Ugu dambayn la beddelay:{' '}
-                    {new Date(waiter.credentialsUpdatedAt).toLocaleDateString('en-GB')}
-                  </p>
-                )}
 
                 {/* Card Actions: View / Edit / Copy */}
                 <div className="flex flex-wrap items-center gap-2 pt-1">
                   <button
                     type="button"
-                    onClick={() => openModal(waiter, creds.loginId, creds.loginUsername, 'view')}
-                    className="flex-1 min-w-[96px] py-2.5 px-3 rounded-xl bg-stone-900 hover:bg-stone-800 border border-emerald-500/40 hover:border-emerald-400 text-emerald-300 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-all"
+                    onClick={() => openModal(waiter, shiftId, 'view')}
+                    className="flex-1 min-w-[90px] py-2.5 px-3 rounded-xl bg-stone-900 hover:bg-stone-800 border border-emerald-500/40 hover:border-emerald-400 text-emerald-300 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-all"
                   >
                     <Eye className="w-3.5 h-3.5" />
                     <span>View</span>
@@ -342,31 +325,33 @@ export const StaffCredentialsManager: React.FC<StaffCredentialsManagerProps> = (
 
                   <button
                     type="button"
-                    onClick={() => openModal(waiter, creds.loginId, creds.loginUsername, 'edit')}
-                    className="flex-1 min-w-[110px] py-2.5 px-3 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-500 hover:brightness-110 text-stone-950 text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer transition-all shadow-md"
+                    onClick={() => openModal(waiter, shiftId, 'edit')}
+                    className="flex-1 min-w-[125px] py-2.5 px-3 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-500 hover:brightness-110 text-stone-950 text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer transition-all shadow-md"
                   >
-                    <Edit3 className="w-3.5 h-3.5" />
-                    <span>Edit</span>
+                    {hasShiftId ? <Edit3 className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+                    <span>{hasShiftId ? 'Edit' : 'Samee Shift ID'}</span>
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={() => handleCopyCredentials(waiter, creds.loginId, creds.loginUsername)}
-                    className="py-2.5 px-3.5 rounded-xl bg-stone-900 hover:bg-stone-800 border border-stone-700 hover:border-amber-500/50 text-stone-200 hover:text-amber-300 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-all"
-                    title="Koobiyee si aad shaqaalaha ugu dirto"
-                  >
-                    {isCopied ? (
-                      <>
-                        <Check className="w-3.5 h-3.5 text-emerald-400" />
-                        <span className="text-emerald-300">La Koobiyeeyay</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-3.5 h-3.5 text-amber-400" />
-                        <span>Koobiyee</span>
-                      </>
-                    )}
-                  </button>
+                  {hasShiftId && (
+                    <button
+                      type="button"
+                      onClick={() => handleCopyCredentials(waiter, shiftId)}
+                      className="py-2.5 px-3.5 rounded-xl bg-stone-900 hover:bg-stone-800 border border-stone-700 hover:border-amber-500/50 text-stone-200 hover:text-amber-300 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-all"
+                      title="Koobiyee si aad shaqaalaha ugu dirto"
+                    >
+                      {isCopied ? (
+                        <>
+                          <Check className="w-3.5 h-3.5 text-emerald-400" />
+                          <span className="text-emerald-300">La Koobiyeeyay</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3.5 h-3.5 text-amber-400" />
+                          <span>Koobiyee</span>
+                        </>
+                      )}
+                    </button>
+                  )}
                 </div>
               </div>
             );
@@ -374,14 +359,14 @@ export const StaffCredentialsManager: React.FC<StaffCredentialsManagerProps> = (
         </div>
       )}
 
-      {/* VIEW / EDIT MODAL */}
+      {/* VIEW / EDIT MODAL (STRICTLY ONLY: Magaca Buuxa & Shift ID) */}
       {activeEntry && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-950/85 backdrop-blur-md animate-in fade-in duration-200"
           onClick={closeModal}
         >
           <div
-            className="glass-panel w-full max-w-lg rounded-3xl p-6 border border-amber-500/40 shadow-2xl max-h-[92vh] overflow-y-auto space-y-5 relative"
+            className="glass-panel w-full max-w-md rounded-3xl p-6 border border-amber-500/40 shadow-2xl max-h-[92vh] overflow-y-auto space-y-5 relative"
             onClick={(e) => e.stopPropagation()}
           >
             <button
@@ -404,9 +389,6 @@ export const StaffCredentialsManager: React.FC<StaffCredentialsManagerProps> = (
                 <h4 className="text-lg font-black text-stone-100 truncate">
                   {activeEntry.waiter.name}
                 </h4>
-                <p className="text-xs text-amber-400 font-semibold truncate">
-                  {activeEntry.waiter.role}
-                </p>
               </div>
             </div>
 
@@ -416,6 +398,7 @@ export const StaffCredentialsManager: React.FC<StaffCredentialsManagerProps> = (
                 type="button"
                 onClick={() => {
                   setFormError('');
+                  setConfirmClearId(null);
                   setModalMode('view');
                 }}
                 className={`py-2 px-3 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
@@ -437,102 +420,61 @@ export const StaffCredentialsManager: React.FC<StaffCredentialsManagerProps> = (
                 }`}
               >
                 <Edit3 className="w-3.5 h-3.5" />
-                <span>Edit (Beddel)</span>
+                <span>{activeEntry.hasShiftId ? 'Edit (Beddel)' : 'Samee Shift ID'}</span>
               </button>
             </div>
 
             {modalMode === 'view' ? (
               <div className="space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="p-3.5 rounded-2xl bg-stone-950 border border-stone-800 space-y-1">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-stone-500 flex items-center gap-1.5">
-                      <User className="w-3.5 h-3.5 text-amber-400" />
+                <div className="space-y-3">
+                  <div className="p-4 rounded-2xl bg-stone-950 border border-stone-800 space-y-1">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-stone-500 flex items-center gap-1.5">
+                      <User className="w-3.5 h-3.5 text-emerald-400" />
                       <span>Magaca Buuxa</span>
                     </span>
-                    <p className="text-sm font-black text-stone-100 break-words">
+                    <p className="text-base font-black text-stone-100 break-words">
                       {activeEntry.waiter.name}
                     </p>
                   </div>
 
-                  <div className="p-3.5 rounded-2xl bg-stone-950 border border-stone-800 space-y-1">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-stone-500 flex items-center gap-1.5">
-                      <Briefcase className="w-3.5 h-3.5 text-cyan-400" />
-                      <span>Xilka (Role)</span>
-                    </span>
-                    <p className="text-sm font-bold text-stone-200 break-words">
-                      {activeEntry.waiter.role}
-                    </p>
-                  </div>
-
-                  <div className="p-3.5 rounded-2xl bg-stone-950 border border-amber-500/30 space-y-1">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400/80 flex items-center gap-1.5">
+                  <div className="p-4 rounded-2xl bg-stone-950 border border-amber-500/35 space-y-1">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-amber-400/80 flex items-center gap-1.5">
                       <KeyRound className="w-3.5 h-3.5 text-amber-400" />
-                      <span>Staff ID</span>
+                      <span>Shift ID</span>
                     </span>
-                    <p className="font-mono text-base font-black text-amber-300 tracking-wide">
-                      {activeEntry.creds.loginId}
+                    <p className="font-mono text-base font-black text-amber-300 tracking-wide break-all">
+                      {activeEntry.shiftId || 'Lama sameyn'}
                     </p>
                   </div>
-
-                  <div className="p-3.5 rounded-2xl bg-stone-950 border border-emerald-500/30 space-y-1">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-400/80 flex items-center gap-1.5">
-                      <UserCheck className="w-3.5 h-3.5 text-emerald-400" />
-                      <span>Username</span>
-                    </span>
-                    <p className="font-mono text-base font-black text-emerald-300 tracking-wide break-all">
-                      {activeEntry.creds.loginUsername}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="p-3.5 rounded-2xl bg-stone-900/70 border border-stone-800 flex flex-col gap-1.5 text-xs text-stone-300">
-                  <div className="flex items-center gap-2">
-                    <Phone className="w-3.5 h-3.5 text-stone-400 shrink-0" />
-                    <span>{activeEntry.waiter.phone}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Clock className="w-3.5 h-3.5 text-stone-400 shrink-0" />
-                    <span>{activeEntry.waiter.activeShift}</span>
-                  </div>
-                  {activeEntry.waiter.credentialsUpdatedAt && (
-                    <p className="text-[11px] text-stone-500 pt-1 border-t border-stone-800">
-                      Ugu dambayn la cusboonaysiiyay:{' '}
-                      {new Date(activeEntry.waiter.credentialsUpdatedAt).toLocaleString('en-GB')}
-                    </p>
-                  )}
                 </div>
 
                 <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleCopyCredentials(
-                        activeEntry.waiter,
-                        activeEntry.creds.loginId,
-                        activeEntry.creds.loginUsername
-                      )
-                    }
-                    className="px-4 py-2.5 rounded-xl bg-stone-900 hover:bg-stone-800 border border-stone-700 text-stone-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-                  >
-                    {copiedId === activeEntry.waiter.id ? (
-                      <>
-                        <Check className="w-3.5 h-3.5 text-emerald-400" />
-                        <span className="text-emerald-300">La Koobiyeeyay</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-3.5 h-3.5 text-amber-400" />
-                        <span>Koobiyee</span>
-                      </>
-                    )}
-                  </button>
+                  {activeEntry.hasShiftId && (
+                    <button
+                      type="button"
+                      onClick={() => handleCopyCredentials(activeEntry.waiter, activeEntry.shiftId)}
+                      className="px-4 py-2.5 rounded-xl bg-stone-900 hover:bg-stone-800 border border-stone-700 text-stone-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                    >
+                      {copiedId === activeEntry.waiter.id ? (
+                        <>
+                          <Check className="w-3.5 h-3.5 text-emerald-400" />
+                          <span className="text-emerald-300">La Koobiyeeyay</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3.5 h-3.5 text-amber-400" />
+                          <span>Koobiyee</span>
+                        </>
+                      )}
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={switchToEditMode}
                     className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-500 hover:brightness-110 text-stone-950 text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-lg"
                   >
-                    <Edit3 className="w-3.5 h-3.5" />
-                    <span>Beddel Magaca, ID &amp; Username</span>
+                    {activeEntry.hasShiftId ? <Edit3 className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+                    <span>{activeEntry.hasShiftId ? 'Beddel' : 'Samee Shift ID'}</span>
                   </button>
                 </div>
               </div>
@@ -547,7 +489,7 @@ export const StaffCredentialsManager: React.FC<StaffCredentialsManagerProps> = (
 
                 <div>
                   <label className="block text-[11px] font-bold uppercase text-stone-300 mb-1">
-                    Magaca Shaqaalaha:
+                    Magaca Buuxa:
                   </label>
                   <input
                     type="text"
@@ -558,85 +500,75 @@ export const StaffCredentialsManager: React.FC<StaffCredentialsManagerProps> = (
                       setFormError('');
                     }}
                     placeholder="Geli magaca buuxa ee shaqaalaha"
-                    className="w-full bg-stone-950 border border-stone-700 focus:border-amber-400 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-stone-100 focus:outline-none"
+                    className="w-full bg-stone-950 border border-stone-700 focus:border-emerald-400 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-stone-100 focus:outline-none"
                   />
                 </div>
 
                 <div>
                   <label className="block text-[11px] font-bold uppercase text-stone-300 mb-1">
-                    Xilka (Role):
-                  </label>
-                  <input
-                    type="text"
-                    maxLength={80}
-                    value={draftRole}
-                    onChange={(e) => {
-                      setDraftRole(e.target.value);
-                      setFormError('');
-                    }}
-                    placeholder="Tusaale: Senior Waiter"
-                    className="w-full bg-stone-950 border border-stone-700 focus:border-cyan-400 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-stone-100 focus:outline-none"
-                  />
-                </div>
-
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="text-[11px] font-bold uppercase text-stone-300">
-                      Staff ID Cusub:
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const nextId = generateNextStaffLoginId(
-                          waiters.filter((w) => w.id !== activeEntry.waiter.id)
-                        );
-                        setDraftLoginId(nextId);
-                        setFormError('');
-                      }}
-                      className="text-[11px] text-amber-400 hover:text-amber-300 font-bold flex items-center gap-1 cursor-pointer"
-                    >
-                      <RefreshCw className="w-3 h-3" />
-                      <span>Auto-ID</span>
-                    </button>
-                  </div>
-                  <input
-                    type="text"
-                    maxLength={40}
-                    value={draftLoginId}
-                    onChange={(e) => {
-                      setDraftLoginId(e.target.value);
-                      setFormError('');
-                    }}
-                    placeholder="Tusaale: STF-02"
-                    className="w-full bg-stone-950 border border-stone-700 focus:border-amber-400 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-mono uppercase text-amber-200 focus:outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold uppercase text-stone-300 mb-1">
-                    Username Cusub:
+                    Shift ID (Admin-ka ayaa siinaya):
                   </label>
                   <input
                     type="text"
                     maxLength={40}
-                    value={draftUsername}
+                    value={draftShiftId}
                     onChange={(e) => {
-                      setDraftUsername(e.target.value);
+                      setDraftShiftId(e.target.value);
                       setFormError('');
                     }}
-                    placeholder="Tusaale: nimco"
-                    className="w-full bg-stone-950 border border-stone-700 focus:border-emerald-400 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-mono lowercase text-emerald-200 focus:outline-none"
+                    placeholder="Qor Shift ID cusub"
+                    autoComplete="off"
+                    className="w-full bg-stone-950 border border-stone-700 focus:border-amber-400 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-mono uppercase text-amber-200 placeholder:normal-case placeholder:text-stone-600 focus:outline-none"
                   />
                   <p className="text-[10px] text-stone-500 mt-1">
-                    Kaliya xarfo yaryar, nambaro, dot (.), underscore (_) ama dash (-).
+                    Ugu yaraan 3 xaraf ama nambar.
                   </p>
                 </div>
+
+                {/* Clear / Revoke Existing Shift ID */}
+                {activeEntry.hasShiftId && onClearStaffCredentials && (
+                  <div className="pt-2 border-t border-stone-800">
+                    {confirmClearId === activeEntry.waiter.id ? (
+                      <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/40 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span className="text-red-200 font-semibold">
+                          Ma hubtaa inaad ka saarto Shift ID-gan?
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setConfirmClearId(null)}
+                            className="px-2.5 py-1 rounded-lg bg-stone-900 border border-stone-700 text-stone-300 font-bold cursor-pointer"
+                          >
+                            Maya
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleClear(activeEntry.waiter.id)}
+                            className="px-3 py-1 rounded-lg bg-red-500 hover:bg-red-400 text-stone-950 font-black cursor-pointer"
+                          >
+                            Haa, Ka Saar
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmClearId(activeEntry.waiter.id)}
+                        className="text-xs font-bold text-red-400 hover:text-red-300 flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Ka saar Shift ID-ga jira</span>
+                      </button>
+                    )}
+                  </div>
+                )}
 
                 <div className="flex items-center justify-end gap-2 pt-2">
                   <button
                     type="button"
                     onClick={() => {
                       setFormError('');
+                      setConfirmClearId(null);
                       setModalMode('view');
                     }}
                     className="px-4 py-2.5 rounded-xl bg-stone-900 hover:bg-stone-800 border border-stone-700 text-stone-300 text-xs font-bold flex items-center gap-1 cursor-pointer"
@@ -649,7 +581,7 @@ export const StaffCredentialsManager: React.FC<StaffCredentialsManagerProps> = (
                     className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-500 hover:brightness-110 text-stone-950 text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-lg"
                   >
                     <Check className="w-3.5 h-3.5" />
-                    <span>Keydi Isbeddelka</span>
+                    <span>{activeEntry.hasShiftId ? 'Keydi Isbeddelka' : 'Keydi Shift ID'}</span>
                   </button>
                 </div>
               </form>

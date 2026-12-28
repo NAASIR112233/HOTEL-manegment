@@ -276,6 +276,13 @@ export const AddWaiterModal: React.FC<AddWaiterModalProps> = ({
             </div>
           </div>
 
+          <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-200 flex items-start gap-2">
+            <ShieldCheck className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+            <span>
+              Markaad diiwaangeliso shaqaalaha cusub, u tag qaybta <strong>Magaca &amp; Shift ID Shaqaalaha</strong> si aad ugu samayso Shift ID u gaar ah.
+            </span>
+          </div>
+
           <div className="pt-2 flex items-center justify-end gap-2 border-t border-stone-800">
             <button
               type="button"

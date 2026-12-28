@@ -2,10 +2,11 @@ import { useEffect, useState, useCallback, useRef } from 'react';
 import heroImageInline from '../assets/images/home_hero_offline.jpg?inline';
 
 export const HERO_IMAGE_PUBLIC_URL =
-  '/assets/aistudio/kgvFw5OROx4gIi58HyAfsAg6xNbxVxZ9gyBxorS78W7pTGbPaIYK_hZqzU-HblqCnn3VQ8w3qgKX0km5ZS85PCblfVu1kbSBWwMy5E1MrjmEE_vNE8zPsDSxGngDAixAySu7i2qzupgfu3w2BIUNWohILX6919bWhJBe-jhGMdw_a27effa6.jpg';
+  '/assets/aistudio/Vivid_Nighttime_Hotel_Facade_2bc20897.png';
 
-const HERO_IMAGE_CACHE_NAME = 'hotel-hero-image-v1';
-const HERO_IMAGE_STORAGE_KEY = 'hotel_restaurant_home_hero_data_url_v1';
+const HERO_IMAGE_CACHE_NAME = 'hotel-hero-image-v2';
+const HERO_IMAGE_STORAGE_KEY = 'hotel_restaurant_home_hero_data_url_v2';
+const LEGACY_HERO_IMAGE_STORAGE_KEY = 'hotel_restaurant_home_hero_data_url_v1';
 
 const isInlineDataUrl = (value: string): boolean =>
   typeof value === 'string' && value.startsWith('data:image/');
@@ -123,6 +124,13 @@ export function useOfflineHeroImage() {
 
   useEffect(() => {
     let cancelled = false;
+
+    // Remove any stale v1 cached hero image so the new photo is always displayed
+    try {
+      window.localStorage.removeItem(LEGACY_HERO_IMAGE_STORAGE_KEY);
+    } catch {
+      // Ignore storage access errors
+    }
 
     // In production, Vite already inlined the exact image bytes inside the JS bundle!
     if (isInlineDataUrl(heroImageInline)) {

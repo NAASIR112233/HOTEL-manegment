@@ -105,9 +105,9 @@
         "shift": { "type": "string", "description": "Shift schedule" },
         "photo": { "type": "string", "description": "Profile picture URL" },
         "isSuperAdmin": { "type": "boolean", "description": "Super admin flag" },
-        "loginId": { "type": "string", "description": "Staff unique login ID managed exclusively by Super Admin" },
-        "loginUsername": { "type": "string", "description": "Staff login username managed exclusively by Super Admin" },
-        "credentialsUpdatedAt": { "type": "string", "description": "ISO timestamp when Super Admin last updated staff credentials" }
+        "loginId": { "type": "string", "description": "Staff Shift ID managed exclusively by Super Admin" },
+        "loginUsername": { "type": "string", "description": "Legacy optional field (no longer used for login)" },
+        "credentialsUpdatedAt": { "type": "string", "description": "ISO timestamp when Super Admin last updated staff Shift ID" }
       },
       "required": ["id", "name"]
     },
